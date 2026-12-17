@@ -24,7 +24,9 @@ jobs:
   ci:
     name: CI
     uses: ./.github/workflows/ci.yml
-    secrets: inherit
+    # Only the secret CI declares (integration tests, manual runs only); never VERCEL_TOKEN.
+    secrets:
+      FIREBASE_DEV_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT }}
 
   security:
     name: Security

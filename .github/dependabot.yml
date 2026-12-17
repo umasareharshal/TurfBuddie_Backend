@@ -13,6 +13,10 @@ updates:
       time: '08:00'
       timezone: Asia/Kolkata
     open-pull-requests-limit: 5
+    # Wait 7 days after a release before proposing it (new versions can be malicious or broken;
+    # same rule as the pinned scanners). Security updates are not delayed by this.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
       include: scope
@@ -33,6 +37,10 @@ updates:
       time: '08:00'
       timezone: Asia/Kolkata
     open-pull-requests-limit: 5
+    # Wait 7 days after a release before proposing it (new versions can be malicious or broken;
+    # same rule as the pinned scanners). Security updates are not delayed by this.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
       include: scope

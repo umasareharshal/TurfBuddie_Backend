@@ -11,6 +11,10 @@ on:
     branches: [main] # develop: run by deploy-staging.yml
   workflow_dispatch:
   workflow_call:
+    secrets:
+      FIREBASE_DEV_SERVICE_ACCOUNT:
+        description: DEV service account JSON for the integration tests (manual runs only)
+        required: false
 
 permissions:
   contents: read
