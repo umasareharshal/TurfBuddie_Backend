@@ -1,0 +1,11 @@
+# Code owners are requested for review automatically. Docs: docs/PULL_REQUEST_GUIDELINES.md
+# Add people or teams as the team grows, e.g. "src/modules/payments/ @owner @payments-reviewer".
+*                @umasareharshal
+
+# Changes to CI, security tooling and secrets handling always need the owner.
+/.github/        @umasareharshal
+/trivy.yaml      @umasareharshal
+/.trivyignore    @umasareharshal
+/.gitleaks.toml  @umasareharshal
+/.gitleaksignore @umasareharshal
+/.semgrepignore  @umasareharshal

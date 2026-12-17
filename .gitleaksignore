@@ -1,0 +1,2 @@
+# Accepted Gitleaks findings, one fingerprint per line (shown in the report as "Fingerprint").
+# Only for false positives. A real secret is never ignored: revoke and rotate it.

@@ -1,0 +1,7 @@
+# Paths Semgrep does not scan (this replaces Semgrep's built-in ignore list).
+node_modules/
+coverage/
+tests/
+postman/
+docs/
+package-lock.json

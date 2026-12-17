@@ -1,0 +1,24 @@
+# Trivy filesystem scan used by .github/workflows/security.yml (and locally: trivy fs .).
+# Severity thresholds are applied by .github/scripts/security-report.mjs, not here, so the
+# report lists every finding and only HIGH/CRITICAL (configurable) fail the check.
+scan:
+  scanners:
+    - vuln # known CVEs in package-lock.json
+    - license # licenses of every dependency
+    - misconfig # Dockerfile / IaC, once they exist (phase 7)
+  skip-dirs:
+    - node_modules
+    - secrets
+    - coverage
+  skip-files:
+    - .env.development
+    - .env.production
+    - .env.test
+vulnerability:
+  ignore-unfixed: false
+license:
+  full: false
+  # Permissive licenses Trivy does not classify by default. Add more only after checking them.
+  permissive:
+    - MIT-0
+    - BlueOak-1.0.0

@@ -1,0 +1,169 @@
+# Security scans: SAST, dependencies and licenses, secrets. Runs on every PR, on main and
+# develop, weekly on main
+# (to catch new advisories for unchanged code) and on demand. Never deploys.
+#
+# Blocking threshold: repository variable SECURITY_FAIL_SEVERITY (LOW|MEDIUM|HIGH|CRITICAL,
+# default HIGH). Leaked secrets always block. Results: job summary, inline annotations on the
+# PR, and a report artifact. Docs: docs/VULNERABILITY_MANAGEMENT.md
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  schedule:
+    - cron: '30 2 * * 1' # Mondays 08:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FAIL_SEVERITY: ${{ vars.SECURITY_FAIL_SEVERITY || 'HIGH' }}
+  # Upload SARIF to GitHub code scanning only when it is available (public repo or GitHub
+  # Advanced Security). Set the repository variable CODE_SCANNING_ENABLED=true to turn it on.
+  CODE_SCANNING: ${{ vars.CODE_SCANNING_ENABLED == 'true' }}
+  # Scanner versions. Update together with the image digest / checksums below.
+  SEMGREP_IMAGE: semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d
+  TRIVY_VERSION: 0.76.2
+  TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # only used when CODE_SCANNING_ENABLED=true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan source code
+        run: |
+          docker run --rm --network=host \
+            -v "$PWD:/src" -w /src -e HOME=/tmp -e SEMGREP_SEND_METRICS=off \
+            "$SEMGREP_IMAGE" semgrep scan \
+              --config p/javascript --config p/nodejs --config p/expressjs \
+              --config p/owasp-top-ten --config p/jwt \
+              --metrics=off --disable-version-check \
+              --json-output=semgrep.json --sarif-output=semgrep.sarif
+      - name: Report and gate
+        run: node .github/scripts/security-report.mjs semgrep semgrep.json
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-report
+          path: semgrep.*
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload to GitHub code scanning
+        if: always() && env.CODE_SCANNING == 'true' && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  dependencies:
+    name: Dependencies and licenses (Trivy, npm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # only used when CODE_SCANNING_ENABLED=true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install Trivy (checksum verified)
+        run: |
+          file="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${file}"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/$file" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" trivy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan dependencies, licenses and config (Trivy)
+        run: |
+          trivy fs --config trivy.yaml --quiet --format json --output trivy.json .
+          trivy convert --format sarif --output trivy.sarif trivy.json
+      - name: Report and gate (Trivy)
+        id: trivy
+        continue-on-error: true
+        run: node .github/scripts/security-report.mjs trivy trivy.json
+      - name: Audit dependencies (npm audit)
+        run: npm audit --json > npm-audit.json || true
+      - name: Report and gate (npm audit)
+        id: npm_audit
+        continue-on-error: true
+        run: node .github/scripts/security-report.mjs npm-audit npm-audit.json
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-reports
+          path: |
+            trivy.json
+            trivy.sarif
+            npm-audit.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload to GitHub code scanning
+        if: always() && env.CODE_SCANNING == 'true' && hashFiles('trivy.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+      - name: Fail if a gate failed
+        if: steps.trivy.outcome == 'failure' || steps.npm_audit.outcome == 'failure'
+        run: |
+          echo "::error::Blocking dependency findings. See the job summary for details and fixes."
+          exit 1
+
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history: a secret removed in a later commit is still leaked
+      - name: Install Gitleaks (checksum verified)
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${file}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$file" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan the full git history
+        # --redact keeps secret values out of the log, the report and the summary.
+        # Exit codes: 0 clean, 3 leaks found (reported below), anything else is a scanner error.
+        run: |
+          status=0
+          gitleaks git --no-banner --redact --exit-code 3 --config .gitleaks.toml \
+            --report-format json --report-path gitleaks.json . || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+            echo "::error::Gitleaks failed to run (exit $status)"
+            exit "$status"
+          fi
+      - name: Report and gate
+        run: node .github/scripts/security-report.mjs gitleaks gitleaks.json
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gitleaks-report
+          path: gitleaks.json
+          if-no-files-found: ignore
+          retention-days: 7
