@@ -1,6 +1,6 @@
 /**
  * Order notification dispatcher (Orders API). The order code calls one method per event and
- * does not wait for it (`void orderNotifications.x(...)`); nothing here ever throws, so a
+ * does not wait for it (`runInBackground(orderNotifications.x(...))`); nothing here ever throws, so a
  * WhatsApp or email outage cannot block or roll back an order.
  *
  *   splitCreated  each teammate: their share, the split breakdown, their own Razorpay Payment Link and the

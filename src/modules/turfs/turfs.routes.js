@@ -44,7 +44,7 @@ turfRoutes.get(
   legacyRoute(turfsController.getById, 'Failed to fetch turf details'),
 );
 
-// Admin turf form: multipart/form-data with an optional `image` (JPEG/PNG/WebP, <= 5 MB).
+// Admin turf form: multipart/form-data with an optional `image` (JPEG/PNG/WebP, <= 4 MB).
 turfRoutes.post(
   '/',
   requireAdmin(),

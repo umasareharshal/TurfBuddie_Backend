@@ -1,4 +1,5 @@
 # Build, lint and unit test on every PR and on main and develop. Never deploys.
+# On develop it runs inside "Deploy staging" (workflow_call), which deploys only when it passes.
 # Integration tests (DEV Firebase) run only when started by hand (Actions > CI > Run workflow);
 # developers run them locally before opening a PR.
 # Docs: docs/CI_CD_WORKFLOW.md
@@ -7,8 +8,13 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, develop]
+    branches: [main] # develop: run by deploy-staging.yml
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      FIREBASE_DEV_SERVICE_ACCOUNT:
+        description: DEV service account JSON for the integration tests (manual runs only)
+        required: false
 
 permissions:
   contents: read

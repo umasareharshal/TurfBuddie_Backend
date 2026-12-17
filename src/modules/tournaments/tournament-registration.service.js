@@ -13,6 +13,7 @@
  *   listForUser / getForUser: the caller's own registrations.
  */
 import { config } from '#src/config/index.js';
+import { runInBackground } from '#src/core/background.js';
 import { runTransaction } from '#src/core/db/transaction.js';
 import {
   BadRequestError,
@@ -302,7 +303,7 @@ export const tournamentRegistrationService = {
       return teamId ? { status: 'already_processed', teamId } : { status: 'not_found' };
     }
     if (outcome.status === 'registered') {
-      void bookingNotifications.tournamentRegistered(outcome.notify, log);
+      runInBackground(bookingNotifications.tournamentRegistered(outcome.notify, log));
       return { status: 'registered', teamId: outcome.teamId };
     }
     if (outcome.status !== 'refund') return outcome;
@@ -320,17 +321,19 @@ export const tournamentRegistrationService = {
       ...(refund.refundId && { refundId: refund.refundId }),
     });
     if (refund.refunded && outcome.pending) {
-      void bookingNotifications.refunded(
-        {
-          phone: outcome.pending.captainPhone,
-          userUid: outcome.pending.userUid ?? outcome.pending.registeredBy ?? undefined,
-          name: outcome.pending.captainName,
-          what: 'tournament registration',
-          reason: why.message,
-          amount: Number(outcome.pending.amount ?? 0),
-          paymentId,
-        },
-        log,
+      runInBackground(
+        bookingNotifications.refunded(
+          {
+            phone: outcome.pending.captainPhone,
+            userUid: outcome.pending.userUid ?? outcome.pending.registeredBy ?? undefined,
+            name: outcome.pending.captainName,
+            what: 'tournament registration',
+            reason: why.message,
+            amount: Number(outcome.pending.amount ?? 0),
+            paymentId,
+          },
+          log,
+        ),
       );
     }
     return { status: 'refunded', reason: outcome.reason };
