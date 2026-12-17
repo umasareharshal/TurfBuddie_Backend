@@ -1,0 +1,14 @@
+# Gitleaks configuration: the default rule set plus project allowlists.
+# Only allowlist values that are provably not secrets (fake test data, public identifiers),
+# never a real key. Findings: docs/VULNERABILITY_MANAGEMENT.md.
+title = "turf-backend gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated files and dependencies"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)package-lock\.json$''',
+]

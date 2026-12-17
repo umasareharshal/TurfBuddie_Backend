@@ -1,0 +1,5 @@
+# Accepted Trivy findings. One ID per line, each with a reason, an owner and a review date.
+# Process: docs/VULNERABILITY_MANAGEMENT.md ("Exceptions"). Expired entries must be removed.
+#
+# Example:
+# CVE-2026-12345  # no fix yet; code path not used (input never reaches X). owner: @name, review: 2027-01-31

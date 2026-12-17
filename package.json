@@ -1,0 +1,68 @@
+{
+  "name": "turf-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TurfBuddie backend API (Node.js + Express)",
+  "type": "module",
+  "main": "src/server.js",
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "scripts": {
+    "dev": "cross-env NODE_ENV=development node --watch src/server.js",
+    "start": "cross-env NODE_ENV=production node src/server.js",
+    "start:dev": "cross-env NODE_ENV=development node src/server.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "cross-env NODE_ENV=test vitest run",
+    "test:watch": "cross-env NODE_ENV=test vitest",
+    "test:integration": "cross-env NODE_ENV=test vitest run --config vitest.integration.config.js",
+    "dev:token": "cross-env NODE_ENV=test node scripts/dev-token.js",
+    "auth:backfill-owner-claims": "cross-env NODE_ENV=test node scripts/backfill-owner-claims.js",
+    "v1:new-key": "node scripts/v1-new-key.js",
+    "db:seed:dev": "cross-env NODE_ENV=test node scripts/seed-dev.js",
+    "db:clean:dev": "cross-env NODE_ENV=test node scripts/seed-dev.js --clean",
+    "db:introspect": "node scripts/introspect-firestore.js --key secrets/firebase-prod-readonly.json",
+    "db:introspect:self-test": "node scripts/introspect-firestore.js --self-test",
+    "dev:grant-points": "cross-env NODE_ENV=test node scripts/dev-grant-points.js",
+    "dev:seed-coaching": "cross-env NODE_ENV=test node scripts/dev-seed-coaching.js",
+    "dev:seed-squad": "cross-env NODE_ENV=test node scripts/dev-seed-squad.js",
+    "email:test": "node scripts/email-test.js",
+    "coaching:purge-id-docs": "node scripts/purge-coach-id-docs.js",
+    "coaching:jobs": "node scripts/coaching-jobs.js",
+    "coaching:trial-jobs": "node scripts/coaching-jobs.js",
+    "payments:jobs": "node scripts/payments-jobs.js",
+    "notifications:jobs": "node scripts/notification-jobs.js"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "firebase-admin": "^14.5.1",
+    "helmet": "^8.3.0",
+    "image-size": "^2.2.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "razorpay": "^2.9.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "cross-env": "^10.1.0",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

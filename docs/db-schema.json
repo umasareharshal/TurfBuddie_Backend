@@ -1,0 +1,5019 @@
+{
+  "generatedAt": "2026-11-25T16:53:30.927Z",
+  "projectId": "turf-buddies",
+  "options": {
+    "limit": 200,
+    "subLimit": 20,
+    "subParents": 10
+  },
+  "collections": [
+    {
+      "name": "admins",
+      "schema": {
+        "sampledDocs": 3,
+        "docIdFormats": {
+          "firebase-id": 3
+        },
+        "fields": [
+          {
+            "path": "createdAt",
+            "types": {
+              "number": 1,
+              "timestamp": 1
+            },
+            "presence": 66.7,
+            "numberRange": [1755821217138, 1755821217138],
+            "integerOnly": true,
+            "timestampRange": ["2025-08", "2025-08"]
+          },
+          {
+            "path": "email",
+            "types": {
+              "string": 3
+            },
+            "presence": 100,
+            "stringFormats": {
+              "email": 3
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "grantedAt",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 66.7,
+            "timestampRange": ["2026-11", "2026-11"]
+          },
+          {
+            "path": "name",
+            "types": {
+              "string": 2
+            },
+            "presence": 66.7,
+            "stringFormats": {
+              "empty": 1,
+              "text": 1
+            },
+            "stringLength": [0, 11]
+          },
+          {
+            "path": "phone",
+            "types": {
+              "string": 1,
+              "number": 1
+            },
+            "presence": 66.7,
+            "stringFormats": {
+              "empty": 1
+            },
+            "stringLength": [0, 0],
+            "integerOnly": true
+          },
+          {
+            "path": "uid",
+            "types": {
+              "string": 2
+            },
+            "presence": 66.7,
+            "stringFormats": {
+              "firebase-id": 2
+            },
+            "stringLength": [28, 28]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 3
+    },
+    {
+      "name": "chats",
+      "schema": {
+        "sampledDocs": 2,
+        "docIdFormats": {
+          "firebase-id": 2
+        },
+        "fields": [
+          {
+            "path": "createdAt",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 100,
+            "timestampRange": ["2026-06", "2026-06"]
+          },
+          {
+            "path": "lastMessage",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [24, 66]
+          },
+          {
+            "path": "lastMessageAt",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 100,
+            "timestampRange": ["2026-06", "2026-06"]
+          },
+          {
+            "path": "messages",
+            "types": {
+              "array": 2
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 3,
+              "avg": 2
+            }
+          },
+          {
+            "path": "messages[]",
+            "types": {
+              "map": 4
+            },
+            "presence": 100
+          },
+          {
+            "path": "messages[].error",
+            "types": {
+              "null": 1
+            },
+            "presence": 25
+          },
+          {
+            "path": "messages[].eventId",
+            "types": {
+              "string": 3
+            },
+            "presence": 75,
+            "stringFormats": {
+              "firebase-id": 3
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "messages[].from",
+            "types": {
+              "string": 4
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [5, 8]
+          },
+          {
+            "path": "messages[].sent",
+            "types": {
+              "boolean": 1
+            },
+            "presence": 25,
+            "booleans": {
+              "true": 1,
+              "false": 0
+            }
+          },
+          {
+            "path": "messages[].text",
+            "types": {
+              "string": 4
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [23, 66]
+          },
+          {
+            "path": "messages[].timestamp",
+            "types": {
+              "timestamp": 4
+            },
+            "presence": 100,
+            "timestampRange": ["2026-06", "2026-06"]
+          },
+          {
+            "path": "name",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [5, 5]
+          },
+          {
+            "path": "phone",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 2
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "unread",
+            "types": {
+              "number": 2
+            },
+            "presence": 100,
+            "numberRange": [0, 0],
+            "integerOnly": true
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 2
+    },
+    {
+      "name": "loyalty_history",
+      "schema": {
+        "sampledDocs": 58,
+        "docIdFormats": {
+          "firebase-id": 58
+        },
+        "fields": [
+          {
+            "path": "amount",
+            "types": {
+              "number": 58
+            },
+            "presence": 100,
+            "numberRange": [25, 100],
+            "integerOnly": true
+          },
+          {
+            "path": "context",
+            "types": {
+              "map": 2
+            },
+            "presence": 3.4
+          },
+          {
+            "path": "context.referralId",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 2
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "reason",
+            "types": {
+              "string": 58
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 58
+            },
+            "stringLength": [12, 22]
+          },
+          {
+            "path": "timestamp",
+            "types": {
+              "timestamp": 58
+            },
+            "presence": 100,
+            "timestampRange": ["2025-08", "2026-03"]
+          },
+          {
+            "path": "type",
+            "types": {
+              "string": 58
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 58
+            },
+            "stringLength": [5, 6],
+            "enumCandidates": ["credit"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "userId",
+            "types": {
+              "string": 58
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 58
+            },
+            "stringLength": [28, 28]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 58
+    },
+    {
+      "name": "loyalty_points",
+      "schema": {
+        "sampledDocs": 50,
+        "docIdFormats": {
+          "firebase-id": 50
+        },
+        "fields": [
+          {
+            "path": "balance",
+            "types": {
+              "number": 50
+            },
+            "presence": 100,
+            "numberRange": [25, 250],
+            "integerOnly": true
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 50
+    },
+    {
+      "name": "owners",
+      "schema": {
+        "sampledDocs": 10,
+        "docIdFormats": {
+          "firebase-id": 10
+        },
+        "fields": [
+          {
+            "path": "confirmPassword",
+            "types": {
+              "string": 2
+            },
+            "presence": 20,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "createdAt",
+            "types": {
+              "timestamp": 9
+            },
+            "presence": 90,
+            "timestampRange": ["2025-08", "2026-02"]
+          },
+          {
+            "path": "dob",
+            "types": {
+              "string": 4
+            },
+            "presence": 40,
+            "stringFormats": {
+              "date DD/MM/YYYY": 4
+            },
+            "stringLength": [9, 10]
+          },
+          {
+            "path": "email",
+            "types": {
+              "string": 9
+            },
+            "presence": 90,
+            "stringFormats": {
+              "email": 9
+            },
+            "stringLength": [17, 31]
+          },
+          {
+            "path": "emailVerified",
+            "types": {
+              "boolean": 6
+            },
+            "presence": 60,
+            "booleans": {
+              "true": 5,
+              "false": 1
+            }
+          },
+          {
+            "path": "fcmToken",
+            "types": {
+              "string": 4
+            },
+            "presence": 40,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [142, 142]
+          },
+          {
+            "path": "gender",
+            "types": {
+              "string": 4
+            },
+            "presence": 40,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [4, 4],
+            "enumCandidates": ["Male", "male"]
+          },
+          {
+            "path": "name",
+            "types": {
+              "string": 9
+            },
+            "presence": 90,
+            "stringFormats": {
+              "text": 9
+            },
+            "stringLength": [7, 17]
+          },
+          {
+            "path": "password",
+            "types": {
+              "string": 2
+            },
+            "presence": 20,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "phone",
+            "types": {
+              "string": 3
+            },
+            "presence": 30,
+            "stringFormats": {
+              "phone": 3
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "phoneNumber",
+            "types": {
+              "string": 2
+            },
+            "presence": 20,
+            "stringFormats": {
+              "phone": 2
+            },
+            "stringLength": [10, 14]
+          },
+          {
+            "path": "role",
+            "types": {
+              "string": 2
+            },
+            "presence": 20,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [5, 5],
+            "enumCandidates": ["owner"]
+          },
+          {
+            "path": "termsAccepted",
+            "types": {
+              "boolean": 2
+            },
+            "presence": 20,
+            "booleans": {
+              "true": 2,
+              "false": 0
+            }
+          },
+          {
+            "path": "turfID",
+            "types": {
+              "string": 3
+            },
+            "presence": 30,
+            "stringFormats": {
+              "firebase-id": 3
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "turfs",
+            "types": {
+              "array": 3
+            },
+            "presence": 30,
+            "arrayLength": {
+              "max": 1,
+              "avg": 0
+            }
+          },
+          {
+            "path": "turfs[]",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 1
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "uid",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 10
+            },
+            "stringLength": [28, 28]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 10
+    },
+    {
+      "name": "pendingOrders",
+      "schema": {
+        "sampledDocs": 90,
+        "docIdFormats": {
+          "firebase-id": 11,
+          "text": 79
+        },
+        "fields": [
+          {
+            "path": "amount",
+            "types": {
+              "number": 79
+            },
+            "presence": 87.8,
+            "numberRange": [406, 3985],
+            "integerOnly": false
+          },
+          {
+            "path": "bookingDate",
+            "types": {
+              "timestamp": 10
+            },
+            "presence": 11.1,
+            "timestampRange": ["2026-04", "2026-04"]
+          },
+          {
+            "path": "createdAt",
+            "types": {
+              "timestamp": 10,
+              "string": 51
+            },
+            "presence": 67.8,
+            "stringFormats": {
+              "iso-datetime": 51
+            },
+            "stringLength": [24, 24],
+            "timestampRange": ["2026-04", "2026-04"]
+          },
+          {
+            "path": "daySlot",
+            "types": {
+              "string": 89
+            },
+            "presence": 98.9,
+            "stringFormats": {
+              "weekday e.g. \"Mon\"": 89
+            },
+            "stringLength": [6, 9],
+            "enumCandidates": [
+              "Friday",
+              "Monday",
+              "Saturday",
+              "Sunday",
+              "Thursday",
+              "Tuesday",
+              "Wednesday"
+            ]
+          },
+          {
+            "path": "expectedAmount",
+            "types": {
+              "number": 10
+            },
+            "presence": 11.1,
+            "numberRange": [1116.5, 1116.5],
+            "integerOnly": false
+          },
+          {
+            "path": "id",
+            "types": {
+              "string": 1
+            },
+            "presence": 1.1,
+            "stringFormats": {
+              "empty": 1
+            },
+            "stringLength": [0, 0]
+          },
+          {
+            "path": "monthSlot",
+            "types": {
+              "string": 89
+            },
+            "presence": 98.9,
+            "stringFormats": {
+              "day-month e.g. \"23 May\"": 44,
+              "text": 45
+            },
+            "stringLength": [5, 6]
+          },
+          {
+            "path": "paid",
+            "types": {
+              "string": 79
+            },
+            "presence": 87.8,
+            "stringFormats": {
+              "text": 79
+            },
+            "stringLength": [17, 17],
+            "enumCandidates": ["Not Paid to Owner"]
+          },
+          {
+            "path": "slots",
+            "types": {
+              "array": 10
+            },
+            "presence": 11.1,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "slots[]",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "time-range e.g. \"9 AM - 10 AM\"": 10
+            },
+            "stringLength": [11, 13]
+          },
+          {
+            "path": "splitCount",
+            "types": {
+              "number": 28
+            },
+            "presence": 31.1,
+            "numberRange": [1, 9],
+            "integerOnly": true
+          },
+          {
+            "path": "status",
+            "types": {
+              "string": 89
+            },
+            "presence": 98.9,
+            "stringFormats": {
+              "text": 89
+            },
+            "stringLength": [7, 7],
+            "enumCandidates": ["pending"]
+          },
+          {
+            "path": "timeSlots",
+            "types": {
+              "array": 79
+            },
+            "presence": 87.8,
+            "arrayLength": {
+              "max": 4,
+              "avg": 1
+            }
+          },
+          {
+            "path": "timeSlots[]",
+            "types": {
+              "string": 103
+            },
+            "presence": 100,
+            "stringFormats": {
+              "time-range e.g. \"9 AM - 10 AM\"": 103
+            },
+            "stringLength": [11, 13]
+          },
+          {
+            "path": "turfId",
+            "types": {
+              "string": 89
+            },
+            "presence": 98.9,
+            "stringFormats": {
+              "firebase-id": 89
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "turfName",
+            "types": {
+              "string": 10
+            },
+            "presence": 11.1,
+            "stringFormats": {
+              "text": 10
+            },
+            "stringLength": [14, 14]
+          },
+          {
+            "path": "userDetails",
+            "types": {
+              "map": 43
+            },
+            "presence": 47.8
+          },
+          {
+            "path": "userDetails.email",
+            "types": {
+              "string": 43
+            },
+            "presence": 100,
+            "stringFormats": {
+              "email": 43
+            },
+            "stringLength": [13, 31]
+          },
+          {
+            "path": "userDetails.name",
+            "types": {
+              "string": 43
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 43
+            },
+            "stringLength": [3, 29]
+          },
+          {
+            "path": "userDetails.phone",
+            "types": {
+              "string": 43
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 42,
+              "numeric-string": 1
+            },
+            "stringLength": [8, 11]
+          },
+          {
+            "path": "userUid",
+            "types": {
+              "string": 89
+            },
+            "presence": 98.9,
+            "stringFormats": {
+              "firebase-id": 89
+            },
+            "stringLength": [28, 28]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 90
+    },
+    {
+      "name": "pendingRegistrations",
+      "schema": {
+        "sampledDocs": 47,
+        "docIdFormats": {
+          "text": 47
+        },
+        "fields": [
+          {
+            "path": "amount",
+            "types": {
+              "number": 47
+            },
+            "presence": 100,
+            "numberRange": [400, 2500],
+            "integerOnly": true
+          },
+          {
+            "path": "captainName",
+            "types": {
+              "string": 47
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 47
+            },
+            "stringLength": [3, 17]
+          },
+          {
+            "path": "captainPhone",
+            "types": {
+              "string": 47
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 47
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "createdAt",
+            "types": {
+              "string": 47
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 47
+            },
+            "stringLength": [24, 24]
+          },
+          {
+            "path": "players",
+            "types": {
+              "array": 47
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 9,
+              "avg": 5
+            }
+          },
+          {
+            "path": "players[]",
+            "types": {
+              "string": 45,
+              "map": 182
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 45
+            },
+            "stringLength": [3, 10]
+          },
+          {
+            "path": "players[].name",
+            "types": {
+              "string": 182
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 182
+            },
+            "stringLength": [3, 18]
+          },
+          {
+            "path": "players[].phone",
+            "types": {
+              "string": 182
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 94,
+              "empty": 88
+            },
+            "stringLength": [0, 13]
+          },
+          {
+            "path": "teamName",
+            "types": {
+              "string": 47
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 47
+            },
+            "stringLength": [3, 19]
+          },
+          {
+            "path": "tournamentId",
+            "types": {
+              "string": 47
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 47
+            },
+            "stringLength": [20, 20]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 47
+    },
+    {
+      "name": "pendingWhatsAppBookings",
+      "schema": {
+        "sampledDocs": 7,
+        "docIdFormats": {
+          "firebase-id": 7
+        },
+        "fields": [
+          {
+            "path": "createdAt",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 7
+            },
+            "stringLength": [24, 24]
+          },
+          {
+            "path": "daySlot",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 7
+            },
+            "stringLength": [1, 2]
+          },
+          {
+            "path": "monthSlot",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [3, 3],
+            "enumCandidates": ["Jul", "Jun"]
+          },
+          {
+            "path": "paymentLink",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "url": 7
+            },
+            "stringLength": [53, 92]
+          },
+          {
+            "path": "phone",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 7
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "refCode",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [7, 7]
+          },
+          {
+            "path": "status",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [15, 15],
+            "enumCandidates": ["pending_payment"]
+          },
+          {
+            "path": "timeSlot",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "time-range e.g. \"9 AM - 10 AM\"": 7
+            },
+            "stringLength": [11, 13]
+          },
+          {
+            "path": "turfId",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 7
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "turfName",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [14, 18]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 7
+    },
+    {
+      "name": "referrals",
+      "schema": {
+        "sampledDocs": 1,
+        "docIdFormats": {
+          "firebase-id": 1
+        },
+        "fields": [
+          {
+            "path": "code",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [8, 8]
+          },
+          {
+            "path": "refereeId",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 1
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "referrerId",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 1
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "status",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [9, 9],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "timestamp",
+            "types": {
+              "timestamp": 1
+            },
+            "presence": 100,
+            "timestampRange": ["2025-08", "2025-08"]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 1
+    },
+    {
+      "name": "splitGroups",
+      "schema": {
+        "sampledDocs": 8,
+        "docIdFormats": {
+          "firebase-id": 8
+        },
+        "fields": [
+          {
+            "path": "collectedAmount",
+            "types": {
+              "number": 8
+            },
+            "presence": 100,
+            "numberRange": [0, 0],
+            "integerOnly": true
+          },
+          {
+            "path": "createdAt",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 8
+            },
+            "stringLength": [24, 24]
+          },
+          {
+            "path": "daySlot",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "weekday e.g. \"Mon\"": 8
+            },
+            "stringLength": [6, 8],
+            "enumCandidates": ["Sunday", "Thursday"],
+            "enumHiddenOneOffValues": 3
+          },
+          {
+            "path": "expiresAt",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 8
+            },
+            "stringLength": [24, 24]
+          },
+          {
+            "path": "members",
+            "types": {
+              "array": 8
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 2,
+              "avg": 1
+            }
+          },
+          {
+            "path": "members[]",
+            "types": {
+              "map": 10
+            },
+            "presence": 100
+          },
+          {
+            "path": "members[].amount",
+            "types": {
+              "number": 10
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "members[].email",
+            "types": {
+              "string": 5
+            },
+            "presence": 50,
+            "stringFormats": {
+              "email": 5
+            },
+            "stringLength": [23, 29]
+          },
+          {
+            "path": "members[].name",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 10
+            },
+            "stringLength": [4, 29]
+          },
+          {
+            "path": "members[].orderId",
+            "types": {
+              "string": 1
+            },
+            "presence": 10,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "members[].phone",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 6,
+              "empty": 4
+            },
+            "stringLength": [0, 11]
+          },
+          {
+            "path": "members[].status",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 10
+            },
+            "stringLength": [7, 7]
+          },
+          {
+            "path": "members[].uid",
+            "types": {
+              "string": 8
+            },
+            "presence": 80,
+            "stringFormats": {
+              "firebase-id": 8
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "monthSlot",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "day-month e.g. \"23 May\"": 8
+            },
+            "stringLength": [5, 6]
+          },
+          {
+            "path": "organizerName",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 8
+            },
+            "stringLength": [4, 20]
+          },
+          {
+            "path": "organizerPhone",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 4,
+              "empty": 4
+            },
+            "stringLength": [0, 11]
+          },
+          {
+            "path": "organizerUid",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 8
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "perPersonAmount",
+            "types": {
+              "number": 8
+            },
+            "presence": 100,
+            "numberRange": [203, 2418],
+            "integerOnly": true
+          },
+          {
+            "path": "splitCount",
+            "types": {
+              "number": 8
+            },
+            "presence": 100,
+            "numberRange": [1, 2],
+            "integerOnly": true
+          },
+          {
+            "path": "status",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 8
+            },
+            "stringLength": [7, 7],
+            "enumCandidates": ["pending"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "timeSlots",
+            "types": {
+              "array": 8
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 2,
+              "avg": 1
+            }
+          },
+          {
+            "path": "timeSlots[]",
+            "types": {
+              "string": 11
+            },
+            "presence": 100,
+            "stringFormats": {
+              "time-range e.g. \"9 AM - 10 AM\"": 11
+            },
+            "stringLength": [11, 13]
+          },
+          {
+            "path": "totalAmount",
+            "types": {
+              "number": 8
+            },
+            "presence": 100,
+            "numberRange": [406, 2418],
+            "integerOnly": false
+          },
+          {
+            "path": "turfId",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 8
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "turfName",
+            "types": {
+              "string": 8
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 8
+            },
+            "stringLength": [11, 32]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 8
+    },
+    {
+      "name": "Tournaments",
+      "schema": {
+        "sampledDocs": 2,
+        "docIdFormats": {
+          "firebase-id": 2
+        },
+        "fields": [
+          {
+            "path": "createdAt",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 100,
+            "timestampRange": ["2026-01", "2026-01"]
+          },
+          {
+            "path": "description",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [426, 453]
+          },
+          {
+            "path": "endDate",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 100,
+            "timestampRange": ["2026-01", "2026-01"]
+          },
+          {
+            "path": "image",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "url": 2
+            },
+            "stringLength": [195, 206]
+          },
+          {
+            "path": "maxTeams",
+            "types": {
+              "number": 2
+            },
+            "presence": 100,
+            "numberRange": [8, 16],
+            "integerOnly": true
+          },
+          {
+            "path": "name",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [21, 28]
+          },
+          {
+            "path": "prizePool",
+            "types": {
+              "number": 2
+            },
+            "presence": 100,
+            "numberRange": [10000, 20000],
+            "integerOnly": true
+          },
+          {
+            "path": "registeredTeams",
+            "types": {
+              "number": 2
+            },
+            "presence": 100,
+            "numberRange": [2, 5],
+            "integerOnly": true
+          },
+          {
+            "path": "registrationFee",
+            "types": {
+              "number": 2
+            },
+            "presence": 100,
+            "numberRange": [2100, 2500],
+            "integerOnly": true
+          },
+          {
+            "path": "rules",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [1495, 1730]
+          },
+          {
+            "path": "sport",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [7, 7],
+            "enumCandidates": ["cricket"]
+          },
+          {
+            "path": "startDate",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 100,
+            "timestampRange": ["2026-01", "2026-01"]
+          },
+          {
+            "path": "status",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [9, 9],
+            "enumCandidates": ["completed"]
+          },
+          {
+            "path": "teamSize",
+            "types": {
+              "number": 2
+            },
+            "presence": 100,
+            "numberRange": [6, 7],
+            "integerOnly": true
+          },
+          {
+            "path": "venue",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [76, 77]
+          }
+        ]
+      },
+      "subcollections": [
+        {
+          "name": "teams",
+          "schema": {
+            "sampledDocs": 7,
+            "docIdFormats": {
+              "firebase-id": 7
+            },
+            "fields": [
+              {
+                "path": "amount",
+                "types": {
+                  "number": 7
+                },
+                "presence": 100,
+                "numberRange": [2100, 2500],
+                "integerOnly": true
+              },
+              {
+                "path": "captainName",
+                "types": {
+                  "string": 7
+                },
+                "presence": 100,
+                "stringFormats": {
+                  "text": 7
+                },
+                "stringLength": [8, 13]
+              },
+              {
+                "path": "captainPhone",
+                "types": {
+                  "string": 7
+                },
+                "presence": 100,
+                "stringFormats": {
+                  "phone": 7
+                },
+                "stringLength": [13, 13]
+              },
+              {
+                "path": "createdAt",
+                "types": {
+                  "string": 7
+                },
+                "presence": 100,
+                "stringFormats": {
+                  "iso-datetime": 7
+                },
+                "stringLength": [24, 24]
+              },
+              {
+                "path": "players",
+                "types": {
+                  "array": 7
+                },
+                "presence": 100,
+                "arrayLength": {
+                  "max": 7,
+                  "avg": 5
+                }
+              },
+              {
+                "path": "players[]",
+                "types": {
+                  "map": 36
+                },
+                "presence": 100
+              },
+              {
+                "path": "players[].name",
+                "types": {
+                  "string": 36
+                },
+                "presence": 100,
+                "stringFormats": {
+                  "text": 35,
+                  "empty": 1
+                },
+                "stringLength": [0, 18]
+              },
+              {
+                "path": "players[].phone",
+                "types": {
+                  "string": 34
+                },
+                "presence": 94.4,
+                "stringFormats": {
+                  "empty": 22,
+                  "phone": 12
+                },
+                "stringLength": [0, 13]
+              },
+              {
+                "path": "players[].Phone",
+                "types": {
+                  "string": 2
+                },
+                "presence": 5.6,
+                "stringFormats": {
+                  "empty": 2
+                },
+                "stringLength": [0, 0]
+              },
+              {
+                "path": "registeredAt",
+                "types": {
+                  "timestamp": 7
+                },
+                "presence": 100,
+                "timestampRange": ["2026-01", "2026-01"]
+              },
+              {
+                "path": "teamName",
+                "types": {
+                  "string": 7
+                },
+                "presence": 100,
+                "stringFormats": {
+                  "text": 7
+                },
+                "stringLength": [8, 23]
+              },
+              {
+                "path": "tournamentId",
+                "types": {
+                  "string": 7
+                },
+                "presence": 100,
+                "stringFormats": {
+                  "firebase-id": 7
+                },
+                "stringLength": [20, 20]
+              }
+            ]
+          },
+          "subcollections": [],
+          "parentsChecked": 2,
+          "parentsWithIt": 2
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "Turfs",
+      "schema": {
+        "sampledDocs": 7,
+        "docIdFormats": {
+          "firebase-id": 7
+        },
+        "fields": [
+          {
+            "path": "active",
+            "types": {
+              "boolean": 4
+            },
+            "presence": 57.1,
+            "booleans": {
+              "true": 4,
+              "false": 0
+            }
+          },
+          {
+            "path": "address",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [14, 123]
+          },
+          {
+            "path": "amenities",
+            "types": {
+              "array": 5
+            },
+            "presence": 71.4,
+            "arrayLength": {
+              "max": 4,
+              "avg": 3
+            }
+          },
+          {
+            "path": "amenities[]",
+            "types": {
+              "string": 13
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 13
+            },
+            "stringLength": [4, 14],
+            "enumCandidates": ["Drinking Water", "Parking", "Washroom"],
+            "enumHiddenOneOffValues": 4
+          },
+          {
+            "path": "availability",
+            "types": {
+              "string": 4
+            },
+            "presence": 57.1,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [6, 8],
+            "enumCandidates": ["Active"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "city",
+            "types": {
+              "string": 4
+            },
+            "presence": 57.1,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [4, 6],
+            "enumCandidates": ["Nagpur"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "coordinates",
+            "types": {
+              "string": 4
+            },
+            "presence": 57.1,
+            "stringFormats": {
+              "empty": 4
+            },
+            "stringLength": [0, 0]
+          },
+          {
+            "path": "createdAt",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 28.6,
+            "timestampRange": ["2026-06", "2026-11"]
+          },
+          {
+            "path": "formats",
+            "types": {
+              "array": 5
+            },
+            "presence": 71.4,
+            "arrayLength": {
+              "max": 2,
+              "avg": 1
+            }
+          },
+          {
+            "path": "formats[]",
+            "types": {
+              "string": 6
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 6
+            },
+            "stringLength": [3, 3],
+            "enumCandidates": ["5v5", "7v7"]
+          },
+          {
+            "path": "imageurl",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "url": 7
+            },
+            "stringLength": [167, 594]
+          },
+          {
+            "path": "isTopTurf",
+            "types": {
+              "boolean": 3
+            },
+            "presence": 42.9,
+            "booleans": {
+              "true": 1,
+              "false": 2
+            }
+          },
+          {
+            "path": "location",
+            "types": {
+              "geopoint": 4
+            },
+            "presence": 57.1
+          },
+          {
+            "path": "name",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [11, 32]
+          },
+          {
+            "path": "ownerId",
+            "types": {
+              "string": 4
+            },
+            "presence": 57.1,
+            "stringFormats": {
+              "firebase-id": 4
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "price",
+            "types": {
+              "number": 6,
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 1
+            },
+            "stringLength": [4, 4],
+            "numberRange": [400, 2000],
+            "integerOnly": true
+          },
+          {
+            "path": "rating",
+            "types": {
+              "number": 7
+            },
+            "presence": 100,
+            "numberRange": [3.5, 4.5],
+            "integerOnly": false
+          },
+          {
+            "path": "sport",
+            "types": {
+              "array": 4
+            },
+            "presence": 57.1,
+            "arrayLength": {
+              "max": 2,
+              "avg": 1
+            }
+          },
+          {
+            "path": "sport[]",
+            "types": {
+              "string": 3
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 3
+            },
+            "stringLength": [7, 8],
+            "enumCandidates": ["Cricket"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "timeSlots",
+            "types": {
+              "array": 5
+            },
+            "presence": 71.4,
+            "arrayLength": {
+              "max": 65,
+              "avg": 24
+            }
+          },
+          {
+            "path": "timeSlots[]",
+            "types": {
+              "map": 122
+            },
+            "presence": 100
+          },
+          {
+            "path": "timeSlots[].blockedBy",
+            "types": {
+              "string": 18
+            },
+            "presence": 14.8,
+            "stringFormats": {
+              "text": 18
+            },
+            "stringLength": [5, 5],
+            "enumCandidates": ["owner"]
+          },
+          {
+            "path": "timeSlots[].blockedVia",
+            "types": {
+              "string": 18
+            },
+            "presence": 14.8,
+            "stringFormats": {
+              "text": 18
+            },
+            "stringLength": [8, 8],
+            "enumCandidates": ["whatsapp"]
+          },
+          {
+            "path": "timeSlots[].bookedBy",
+            "types": {
+              "string": 51
+            },
+            "presence": 41.8,
+            "stringFormats": {
+              "firebase-id": 51
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "timeSlots[].bookingDate",
+            "types": {
+              "timestamp": 93,
+              "string": 29
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 29
+            },
+            "stringLength": [24, 24],
+            "timestampRange": ["2025-08", "2026-11"]
+          },
+          {
+            "path": "timeSlots[].cancelledAt",
+            "types": {
+              "timestamp": 1
+            },
+            "presence": 0.8,
+            "timestampRange": ["2026-04", "2026-04"]
+          },
+          {
+            "path": "timeSlots[].commision",
+            "types": {
+              "number": 13
+            },
+            "presence": 10.7,
+            "numberRange": [55, 60],
+            "integerOnly": true
+          },
+          {
+            "path": "timeSlots[].commission",
+            "types": {
+              "number": 63
+            },
+            "presence": 51.6,
+            "numberRange": [0, 104.95],
+            "integerOnly": false
+          },
+          {
+            "path": "timeSlots[].daySlot",
+            "types": {
+              "string": 122
+            },
+            "presence": 100,
+            "stringFormats": {
+              "weekday e.g. \"Mon\"": 107,
+              "numeric-string": 15
+            },
+            "stringLength": [2, 9]
+          },
+          {
+            "path": "timeSlots[].deductedAmount",
+            "types": {
+              "number": 1
+            },
+            "presence": 0.8,
+            "numberRange": [110, 110],
+            "integerOnly": true
+          },
+          {
+            "path": "timeSlots[].holdExpiresAt",
+            "types": {
+              "string": 2
+            },
+            "presence": 1.6,
+            "stringFormats": {
+              "iso-datetime": 2
+            },
+            "stringLength": [24, 24]
+          },
+          {
+            "path": "timeSlots[].monthSlot",
+            "types": {
+              "string": 122
+            },
+            "presence": 100,
+            "stringFormats": {
+              "day-month e.g. \"23 May\"": 122
+            },
+            "stringLength": [5, 6]
+          },
+          {
+            "path": "timeSlots[].notes",
+            "types": {
+              "string": 51
+            },
+            "presence": 41.8,
+            "stringFormats": {
+              "empty": 51
+            },
+            "stringLength": [0, 0]
+          },
+          {
+            "path": "timeSlots[].originalAmount",
+            "types": {
+              "number": 1
+            },
+            "presence": 0.8,
+            "numberRange": [1100, 1100],
+            "integerOnly": true
+          },
+          {
+            "path": "timeSlots[].paid",
+            "types": {
+              "string": 89
+            },
+            "presence": 73,
+            "stringFormats": {
+              "text": 89
+            },
+            "stringLength": [13, 18],
+            "enumCandidates": ["Collected by Owner", "Not Paid to Owner", "Paid to Owner"]
+          },
+          {
+            "path": "timeSlots[].paymentMethod",
+            "types": {
+              "string": 51
+            },
+            "presence": 41.8,
+            "stringFormats": {
+              "text": 51
+            },
+            "stringLength": [3, 6]
+          },
+          {
+            "path": "timeSlots[].paymentStatus",
+            "types": {
+              "string": 51
+            },
+            "presence": 41.8,
+            "stringFormats": {
+              "text": 51
+            },
+            "stringLength": [4, 6]
+          },
+          {
+            "path": "timeSlots[].payout",
+            "types": {
+              "number": 85
+            },
+            "presence": 69.7,
+            "numberRange": [0, 1330],
+            "integerOnly": false
+          },
+          {
+            "path": "timeSlots[].platformFees",
+            "types": {
+              "number": 13
+            },
+            "presence": 10.7,
+            "integerOnly": false
+          },
+          {
+            "path": "timeSlots[].price",
+            "types": {
+              "number": 89
+            },
+            "presence": 73,
+            "numberRange": [0, 1400],
+            "integerOnly": false
+          },
+          {
+            "path": "timeSlots[].refCode",
+            "types": {
+              "string": 4
+            },
+            "presence": 3.3,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "timeSlots[].refundAmount",
+            "types": {
+              "number": 1
+            },
+            "presence": 0.8,
+            "numberRange": [990, 990],
+            "integerOnly": true
+          },
+          {
+            "path": "timeSlots[].refundStatus",
+            "types": {
+              "string": 1
+            },
+            "presence": 0.8,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [26, 26],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "timeSlots[].source",
+            "types": {
+              "string": 55
+            },
+            "presence": 45.1,
+            "stringFormats": {
+              "text": 55
+            },
+            "stringLength": [5, 14],
+            "enumCandidates": ["admin", "whatsapp_owner"]
+          },
+          {
+            "path": "timeSlots[].splitGroupId",
+            "types": {
+              "string": 7
+            },
+            "presence": 5.7,
+            "stringFormats": {
+              "firebase-id": 7
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "timeSlots[].status",
+            "types": {
+              "string": 122
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 122
+            },
+            "stringLength": [7, 14],
+            "enumCandidates": ["Confirmed", "blocked", "booked_offline", "confirmed"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "timeSlots[].timeSlot",
+            "types": {
+              "string": 122
+            },
+            "presence": 100,
+            "stringFormats": {
+              "time-range e.g. \"9 AM - 10 AM\"": 122
+            },
+            "stringLength": [11, 17]
+          },
+          {
+            "path": "timeSlots[].transactionId",
+            "types": {
+              "string": 80
+            },
+            "presence": 65.6,
+            "stringFormats": {
+              "text": 80
+            },
+            "stringLength": [12, 26]
+          },
+          {
+            "path": "timeSlots[].turfId",
+            "types": {
+              "string": 100
+            },
+            "presence": 82,
+            "stringFormats": {
+              "firebase-id": 100
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "timeSlots[].userDetails",
+            "types": {
+              "map": 51
+            },
+            "presence": 41.8
+          },
+          {
+            "path": "timeSlots[].userDetails.email",
+            "types": {
+              "string": 51
+            },
+            "presence": 100,
+            "stringFormats": {
+              "empty": 51
+            },
+            "stringLength": [0, 0]
+          },
+          {
+            "path": "timeSlots[].userDetails.name",
+            "types": {
+              "string": 51
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 51
+            },
+            "stringLength": [10, 29]
+          },
+          {
+            "path": "timeSlots[].userDetails.phone",
+            "types": {
+              "string": 51
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 51
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "timeSlots[].userUid",
+            "types": {
+              "string": 107
+            },
+            "presence": 87.7,
+            "stringFormats": {
+              "firebase-id": 31,
+              "text": 76
+            },
+            "stringLength": [13, 42]
+          },
+          {
+            "path": "updatedAt",
+            "types": {
+              "timestamp": 4
+            },
+            "presence": 57.1,
+            "timestampRange": ["2026-05", "2026-11"]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 7
+    },
+    {
+      "name": "users",
+      "schema": {
+        "sampledDocs": 200,
+        "docIdFormats": {
+          "firebase-id": 200
+        },
+        "fields": [
+          {
+            "path": "area",
+            "types": {
+              "string": 96
+            },
+            "presence": 48,
+            "stringFormats": {
+              "empty": 48,
+              "text": 48
+            },
+            "stringLength": [0, 23]
+          },
+          {
+            "path": "city",
+            "types": {
+              "string": 188,
+              "null": 4
+            },
+            "presence": 96,
+            "stringFormats": {
+              "empty": 48,
+              "text": 140
+            },
+            "stringLength": [0, 13]
+          },
+          {
+            "path": "createdAt",
+            "types": {
+              "timestamp": 94
+            },
+            "presence": 47,
+            "timestampRange": ["2025-07", "2026-11"]
+          },
+          {
+            "path": "dob",
+            "types": {
+              "string": 189,
+              "null": 4
+            },
+            "presence": 96.5,
+            "stringFormats": {
+              "date DD/MM/YYYY": 184,
+              "text": 5
+            },
+            "stringLength": [8, 11]
+          },
+          {
+            "path": "email",
+            "types": {
+              "string": 195
+            },
+            "presence": 97.5,
+            "stringFormats": {
+              "email": 195
+            },
+            "stringLength": [13, 34]
+          },
+          {
+            "path": "emailVerified",
+            "types": {
+              "boolean": 109
+            },
+            "presence": 54.5,
+            "booleans": {
+              "true": 78,
+              "false": 31
+            }
+          },
+          {
+            "path": "fcmToken",
+            "types": {
+              "string": 1
+            },
+            "presence": 0.5,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [142, 142]
+          },
+          {
+            "path": "fcmTokens",
+            "types": {
+              "array": 2
+            },
+            "presence": 1,
+            "arrayLength": {
+              "max": 3,
+              "avg": 2
+            }
+          },
+          {
+            "path": "fcmTokens[]",
+            "types": {
+              "string": 3
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 3
+            },
+            "stringLength": [142, 142]
+          },
+          {
+            "path": "fullname",
+            "types": {
+              "string": 4
+            },
+            "presence": 2,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [12, 15]
+          },
+          {
+            "path": "gender",
+            "types": {
+              "string": 189,
+              "null": 4
+            },
+            "presence": 96.5,
+            "stringFormats": {
+              "text": 189
+            },
+            "stringLength": [4, 6],
+            "enumCandidates": ["Female", "Male"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "lastLoginAt",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 1,
+            "timestampRange": ["2026-11", "2026-11"]
+          },
+          {
+            "path": "mobile",
+            "types": {
+              "string": 188,
+              "null": 4
+            },
+            "presence": 96,
+            "stringFormats": {
+              "empty": 48,
+              "phone": 140
+            },
+            "stringLength": [0, 10]
+          },
+          {
+            "path": "name",
+            "types": {
+              "string": 196
+            },
+            "presence": 98,
+            "stringFormats": {
+              "text": 191,
+              "firebase-id": 1,
+              "empty": 2,
+              "email": 1,
+              "phone": 1
+            },
+            "stringLength": [0, 29]
+          },
+          {
+            "path": "phone",
+            "types": {
+              "string": 3
+            },
+            "presence": 1.5,
+            "stringFormats": {
+              "phone": 3
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "phoneNumber",
+            "types": {
+              "string": 2
+            },
+            "presence": 1,
+            "stringFormats": {
+              "phone": 2
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "pincode",
+            "types": {
+              "string": 188,
+              "null": 4
+            },
+            "presence": 96,
+            "stringFormats": {
+              "empty": 48,
+              "numeric-string": 139,
+              "text": 1
+            },
+            "stringLength": [0, 7]
+          },
+          {
+            "path": "referralCode",
+            "types": {
+              "string": 85
+            },
+            "presence": 42.5,
+            "stringFormats": {
+              "empty": 66,
+              "text": 18,
+              "numeric-string": 1
+            },
+            "stringLength": [0, 8]
+          },
+          {
+            "path": "role",
+            "types": {
+              "string": 69
+            },
+            "presence": 34.5,
+            "stringFormats": {
+              "text": 69
+            },
+            "stringLength": [4, 5],
+            "enumCandidates": ["owner", "user"]
+          },
+          {
+            "path": "state",
+            "types": {
+              "string": 188,
+              "null": 4
+            },
+            "presence": 96,
+            "stringFormats": {
+              "empty": 48,
+              "text": 140
+            },
+            "stringLength": [0, 14],
+            "enumCandidates": [
+              "Andhra Pradesh",
+              "Delhi",
+              "Karnataka",
+              "Madhya Pradesh",
+              "Maharashtra",
+              "Tamil Nadu",
+              "Telangana"
+            ],
+            "enumHiddenOneOffValues": 6
+          },
+          {
+            "path": "uid",
+            "types": {
+              "string": 103
+            },
+            "presence": 51.5,
+            "stringFormats": {
+              "firebase-id": 103
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "updatedAt",
+            "types": {
+              "timestamp": 2
+            },
+            "presence": 1,
+            "timestampRange": ["2026-11", "2026-11"]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 233
+    },
+    {
+      "name": "whatsappChatLogs",
+      "schema": {
+        "sampledDocs": 200,
+        "docIdFormats": {
+          "firebase-id": 200
+        },
+        "fields": [
+          {
+            "path": "data",
+            "types": {
+              "map": 65,
+              "null": 135
+            },
+            "presence": 100
+          },
+          {
+            "path": "data.available",
+            "types": {
+              "number": 4
+            },
+            "presence": 6.2,
+            "numberRange": [15, 15],
+            "integerOnly": true
+          },
+          {
+            "path": "data.availableCount",
+            "types": {
+              "number": 3
+            },
+            "presence": 4.6,
+            "numberRange": [15, 15],
+            "integerOnly": true
+          },
+          {
+            "path": "data.blockedCount",
+            "types": {
+              "number": 5
+            },
+            "presence": 7.7,
+            "numberRange": [1, 13],
+            "integerOnly": true
+          },
+          {
+            "path": "data.bookedCount",
+            "types": {
+              "number": 6
+            },
+            "presence": 9.2,
+            "numberRange": [0, 2],
+            "integerOnly": true
+          },
+          {
+            "path": "data.citiesCount",
+            "types": {
+              "number": 14
+            },
+            "presence": 21.5,
+            "numberRange": [1, 11],
+            "integerOnly": true
+          },
+          {
+            "path": "data.city",
+            "types": {
+              "string": 7
+            },
+            "presence": 10.8,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [6, 17],
+            "enumCandidates": ["Nagpur"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "data.count",
+            "types": {
+              "number": 5
+            },
+            "presence": 7.7,
+            "numberRange": [1, 4],
+            "integerOnly": true
+          },
+          {
+            "path": "data.mobile",
+            "types": {
+              "string": 8
+            },
+            "presence": 12.3,
+            "stringFormats": {
+              "phone": 8
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "data.ownerName",
+            "types": {
+              "string": 8
+            },
+            "presence": 12.3,
+            "stringFormats": {
+              "text": 8
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "data.refCode",
+            "types": {
+              "string": 9
+            },
+            "presence": 13.8,
+            "stringFormats": {
+              "text": 9
+            },
+            "stringLength": [7, 12]
+          },
+          {
+            "path": "data.removedCount",
+            "types": {
+              "number": 2
+            },
+            "presence": 3.1,
+            "numberRange": [1, 13],
+            "integerOnly": true
+          },
+          {
+            "path": "data.revenue",
+            "types": {
+              "number": 3
+            },
+            "presence": 4.6,
+            "numberRange": [0, 2200],
+            "integerOnly": true
+          },
+          {
+            "path": "data.timeSlot",
+            "types": {
+              "string": 6
+            },
+            "presence": 9.2,
+            "stringFormats": {
+              "time-range e.g. \"9 AM - 10 AM\"": 6
+            },
+            "stringLength": [11, 12]
+          },
+          {
+            "path": "data.turf",
+            "types": {
+              "string": 9
+            },
+            "presence": 13.8,
+            "stringFormats": {
+              "text": 9
+            },
+            "stringLength": [14, 18],
+            "enumCandidates": ["Box Story Turf", "CC Turf, Pardi", "CC Turf, Ram Nagar"],
+            "enumHiddenOneOffValues": 2
+          },
+          {
+            "path": "data.turfId",
+            "types": {
+              "string": 27
+            },
+            "presence": 41.5,
+            "stringFormats": {
+              "firebase-id": 27
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "data.turfName",
+            "types": {
+              "string": 8
+            },
+            "presence": 12.3,
+            "stringFormats": {
+              "text": 8
+            },
+            "stringLength": [14, 14]
+          },
+          {
+            "path": "data.turfsCount",
+            "types": {
+              "number": 5
+            },
+            "presence": 7.7,
+            "numberRange": [1, 7],
+            "integerOnly": true
+          },
+          {
+            "path": "message",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 196,
+              "day-month e.g. \"23 May\"": 1,
+              "time-range e.g. \"9 AM - 10 AM\"": 2,
+              "empty": 1
+            },
+            "stringLength": [0, 245]
+          },
+          {
+            "path": "phone",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 200
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "step",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 200
+            },
+            "stringLength": [7, 25]
+          },
+          {
+            "path": "timestamp",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 200
+            },
+            "stringLength": [24, 24]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 261
+    },
+    {
+      "name": "whatsappIncomingMessages",
+      "schema": {
+        "sampledDocs": 200,
+        "docIdFormats": {
+          "firebase-id": 200
+        },
+        "fields": [
+          {
+            "path": "from",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 199,
+              "empty": 1
+            },
+            "stringLength": [0, 13]
+          },
+          {
+            "path": "processedAt",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 200
+            },
+            "stringLength": [24, 24]
+          },
+          {
+            "path": "text",
+            "types": {
+              "string": 190,
+              "null": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 19,
+              "text": 159,
+              "phone": 11,
+              "time-range e.g. \"9 AM - 10 AM\"": 1
+            },
+            "stringLength": [1, 245]
+          },
+          {
+            "path": "timestamp",
+            "types": {
+              "number": 200
+            },
+            "presence": 100,
+            "numberRange": [1781023777511, 1795073595294],
+            "integerOnly": true
+          },
+          {
+            "path": "type",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 200
+            },
+            "stringLength": [4, 4],
+            "enumCandidates": ["text"]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 306
+    },
+    {
+      "name": "whatsappProcessedMessages",
+      "schema": {
+        "sampledDocs": 200,
+        "docIdFormats": {
+          "text": 200
+        },
+        "fields": [
+          {
+            "path": "phone",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 200
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "processedAt",
+            "types": {
+              "timestamp": 200
+            },
+            "presence": 100,
+            "timestampRange": ["2026-06", "2026-11"]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 285
+    },
+    {
+      "name": "whatsappSessions",
+      "schema": {
+        "sampledDocs": 11,
+        "docIdFormats": {
+          "phone": 11
+        },
+        "fields": [
+          {
+            "path": "availableSlots",
+            "types": {
+              "null": 1,
+              "array": 1
+            },
+            "presence": 18.2,
+            "arrayLength": {
+              "max": 15,
+              "avg": 15
+            }
+          },
+          {
+            "path": "availableSlots[]",
+            "types": {
+              "string": 15
+            },
+            "presence": 100,
+            "stringFormats": {
+              "time-range e.g. \"9 AM - 10 AM\"": 15
+            },
+            "stringLength": [11, 13]
+          },
+          {
+            "path": "lastCommand",
+            "types": {
+              "string": 11
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 11
+            },
+            "stringLength": [6, 14],
+            "enumCandidates": ["owner_verified", "welcome"],
+            "enumHiddenOneOffValues": 3
+          },
+          {
+            "path": "ownerId",
+            "types": {
+              "string": 4
+            },
+            "presence": 36.4,
+            "stringFormats": {
+              "firebase-id": 4
+            },
+            "stringLength": [28, 28]
+          },
+          {
+            "path": "ownerName",
+            "types": {
+              "string": 4
+            },
+            "presence": 36.4,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "ownerPhone",
+            "types": {
+              "string": 4
+            },
+            "presence": 36.4,
+            "stringFormats": {
+              "phone": 4
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "ownerTurfId",
+            "types": {
+              "string": 4
+            },
+            "presence": 36.4,
+            "stringFormats": {
+              "firebase-id": 4
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "ownerTurfName",
+            "types": {
+              "string": 4
+            },
+            "presence": 36.4,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [14, 14]
+          },
+          {
+            "path": "ownerVerified",
+            "types": {
+              "boolean": 4
+            },
+            "presence": 36.4,
+            "booleans": {
+              "true": 4,
+              "false": 0
+            }
+          },
+          {
+            "path": "selectedTurf",
+            "types": {
+              "map": 2
+            },
+            "presence": 18.2
+          },
+          {
+            "path": "selectedTurf.id",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "firebase-id": 2
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "selectedTurf.name",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [14, 18]
+          },
+          {
+            "path": "updatedAt",
+            "types": {
+              "number": 11
+            },
+            "presence": 100,
+            "numberRange": [1781026227447, 1790652851089],
+            "integerOnly": true
+          },
+          {
+            "path": "waitingFor",
+            "types": {
+              "string": 6,
+              "null": 1
+            },
+            "presence": 63.6,
+            "stringFormats": {
+              "text": 6
+            },
+            "stringLength": [7, 13],
+            "enumCandidates": ["owner_command"],
+            "enumHiddenOneOffValues": 2
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 11
+    },
+    {
+      "name": "whatsappWebhookErrors",
+      "schema": {
+        "sampledDocs": 29,
+        "docIdFormats": {
+          "firebase-id": 29
+        },
+        "fields": [
+          {
+            "path": "error",
+            "types": {
+              "string": 29
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 29
+            },
+            "stringLength": [26, 205]
+          },
+          {
+            "path": "event",
+            "types": {
+              "string": 29
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 29
+            },
+            "stringLength": [16, 16],
+            "enumCandidates": ["message.received"]
+          },
+          {
+            "path": "payload",
+            "types": {
+              "map": 29
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data",
+            "types": {
+              "map": 29
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data",
+            "types": {
+              "map": 25
+            },
+            "presence": 86.2
+          },
+          {
+            "path": "payload.data.data.field",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 25
+            },
+            "stringLength": [8, 8],
+            "enumCandidates": ["messages"]
+          },
+          {
+            "path": "payload.data.data.value",
+            "types": {
+              "map": 25
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.contacts",
+            "types": {
+              "array": 25
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.value.contacts[]",
+            "types": {
+              "map": 25
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.contacts[].profile",
+            "types": {
+              "map": 18
+            },
+            "presence": 72
+          },
+          {
+            "path": "payload.data.data.value.contacts[].profile.name",
+            "types": {
+              "string": 18
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 18
+            },
+            "stringLength": [3, 15]
+          },
+          {
+            "path": "payload.data.data.value.contacts[].user_id",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 25
+            },
+            "stringLength": [19, 20]
+          },
+          {
+            "path": "payload.data.data.value.contacts[].wa_id",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 25
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.data.value.messages",
+            "types": {
+              "array": 25
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.value.messages[]",
+            "types": {
+              "map": 25
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio",
+            "types": {
+              "map": 1
+            },
+            "presence": 4
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.id",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 1
+            },
+            "stringLength": [16, 16]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.mime_type",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [22, 22]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.sha256",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [44, 44]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.url",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "url": 1
+            },
+            "stringLength": [161, 161]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.voice",
+            "types": {
+              "boolean": 1
+            },
+            "presence": 100,
+            "booleans": {
+              "true": 1,
+              "false": 0
+            }
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors",
+            "types": {
+              "array": 7
+            },
+            "presence": 28,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[]",
+            "types": {
+              "map": 7
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].code",
+            "types": {
+              "number": 7
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].error_data",
+            "types": {
+              "map": 7
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].error_data.details",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [40, 40]
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].message",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].title",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "payload.data.data.value.messages[].from",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 25
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.data.value.messages[].from_user_id",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 25
+            },
+            "stringLength": [19, 20]
+          },
+          {
+            "path": "payload.data.data.value.messages[].id",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 25
+            },
+            "stringLength": [62, 78]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image",
+            "types": {
+              "map": 6
+            },
+            "presence": 24
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.caption",
+            "types": {
+              "string": 1
+            },
+            "presence": 16.7,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [32, 32]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.id",
+            "types": {
+              "string": 6
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 6
+            },
+            "stringLength": [16, 17]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.mime_type",
+            "types": {
+              "string": 6
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 6
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.sha256",
+            "types": {
+              "string": 6
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 6
+            },
+            "stringLength": [44, 44]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.url",
+            "types": {
+              "string": 6
+            },
+            "presence": 100,
+            "stringFormats": {
+              "url": 6
+            },
+            "stringLength": [161, 162]
+          },
+          {
+            "path": "payload.data.data.value.messages[].text",
+            "types": {
+              "map": 11
+            },
+            "presence": 44
+          },
+          {
+            "path": "payload.data.data.value.messages[].text.body",
+            "types": {
+              "string": 11
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 11
+            },
+            "stringLength": [2, 143]
+          },
+          {
+            "path": "payload.data.data.value.messages[].timestamp",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 25
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "payload.data.data.value.messages[].type",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 25
+            },
+            "stringLength": [4, 11]
+          },
+          {
+            "path": "payload.data.data.value.messages[].unsupported",
+            "types": {
+              "map": 7
+            },
+            "presence": 28
+          },
+          {
+            "path": "payload.data.data.value.messages[].unsupported.raw_type",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [7, 7]
+          },
+          {
+            "path": "payload.data.data.value.messages[].unsupported.type",
+            "types": {
+              "string": 7
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 7
+            },
+            "stringLength": [7, 7]
+          },
+          {
+            "path": "payload.data.data.value.messaging_product",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 25
+            },
+            "stringLength": [8, 8],
+            "enumCandidates": ["whatsapp"]
+          },
+          {
+            "path": "payload.data.data.value.metadata",
+            "types": {
+              "map": 25
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.metadata.display_phone_number",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 25
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.data.value.metadata.phone_number_id",
+            "types": {
+              "string": 25
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 25
+            },
+            "stringLength": [16, 16]
+          },
+          {
+            "path": "payload.data.some_field",
+            "types": {
+              "string": 1
+            },
+            "presence": 3.4,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [13, 13],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "payload.data.value",
+            "types": {
+              "map": 3
+            },
+            "presence": 10.3
+          },
+          {
+            "path": "payload.data.value.contacts",
+            "types": {
+              "array": 3
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.value.contacts[]",
+            "types": {
+              "map": 3
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.value.contacts[].wa_id",
+            "types": {
+              "string": 3
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 3
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.value.messages",
+            "types": {
+              "array": 3
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.value.messages[]",
+            "types": {
+              "map": 3
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.value.messages[].from",
+            "types": {
+              "string": 3
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 3
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.value.messages[].id",
+            "types": {
+              "string": 3
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 3
+            },
+            "stringLength": [17, 17]
+          },
+          {
+            "path": "payload.data.value.messages[].text",
+            "types": {
+              "map": 3
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.value.messages[].text.body",
+            "types": {
+              "string": 3
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1,
+              "numeric-string": 2
+            },
+            "stringLength": [1, 5]
+          },
+          {
+            "path": "payload.event",
+            "types": {
+              "string": 29
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 29
+            },
+            "stringLength": [16, 16],
+            "enumCandidates": ["message.received"]
+          },
+          {
+            "path": "timestamp",
+            "types": {
+              "string": 29
+            },
+            "presence": 100,
+            "stringFormats": {
+              "iso-datetime": 29
+            },
+            "stringLength": [24, 24]
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 29
+    },
+    {
+      "name": "whatsappWebhookEvents",
+      "schema": {
+        "sampledDocs": 200,
+        "docIdFormats": {
+          "firebase-id": 200
+        },
+        "fields": [
+          {
+            "path": "createdAt",
+            "types": {
+              "timestamp": 200
+            },
+            "presence": 100,
+            "timestampRange": ["2026-06", "2026-11"]
+          },
+          {
+            "path": "event",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 200
+            },
+            "stringLength": [12, 16],
+            "enumCandidates": ["message.received", "message.sent"]
+          },
+          {
+            "path": "payload",
+            "types": {
+              "map": 200
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data",
+            "types": {
+              "map": 200
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data",
+            "types": {
+              "map": 185
+            },
+            "presence": 92.5
+          },
+          {
+            "path": "payload.data.data.data",
+            "types": {
+              "map": 50
+            },
+            "presence": 27
+          },
+          {
+            "path": "payload.data.data.data.chat",
+            "types": {
+              "map": 49
+            },
+            "presence": 98
+          },
+          {
+            "path": "payload.data.data.data.chat.contact",
+            "types": {
+              "map": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.chat.contact_id",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.address",
+            "types": {
+              "string": 25,
+              "null": 24
+            },
+            "presence": 100,
+            "stringFormats": {
+              "json-like": 25
+            },
+            "stringLength": [66, 66]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.ai_assistance_enabled",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.avatar",
+            "types": {
+              "null": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.country_code",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [2, 2]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.created_at",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "datetime \"YYYY-MM-DD HH:MM:SS\"": 49
+            },
+            "stringLength": [19, 19]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.created_by",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.deleted_at",
+            "types": {
+              "null": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.email",
+            "types": {
+              "null": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.first_name",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 48,
+              "empty": 1
+            },
+            "stringLength": [0, 19]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.formatted_phone_number",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 49
+            },
+            "stringLength": [15, 15]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.full_name",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [1, 20]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.id",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.is_favorite",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.last_name",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "empty": 49
+            },
+            "stringLength": [0, 0]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.latest_chat_created_at",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "datetime \"YYYY-MM-DD HH:MM:SS\"": 49
+            },
+            "stringLength": [19, 19]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.lead_status_id",
+            "types": {
+              "null": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.metadata",
+            "types": {
+              "string": 25,
+              "null": 24
+            },
+            "presence": 100,
+            "stringFormats": {
+              "json-like": 25
+            },
+            "stringLength": [2, 2]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.organization_id",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.phone",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 49
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.source_id",
+            "types": {
+              "null": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.updated_at",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "datetime \"YYYY-MM-DD HH:MM:SS\"": 49
+            },
+            "stringLength": [19, 19]
+          },
+          {
+            "path": "payload.data.data.data.chat.contact.uuid",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [36, 36]
+          },
+          {
+            "path": "payload.data.data.data.chat.created_at",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "datetime \"YYYY-MM-DD HH:MM:SS\"": 49
+            },
+            "stringLength": [19, 19]
+          },
+          {
+            "path": "payload.data.data.data.chat.deleted_at",
+            "types": {
+              "null": 48
+            },
+            "presence": 98
+          },
+          {
+            "path": "payload.data.data.data.chat.deleted_by",
+            "types": {
+              "null": 48
+            },
+            "presence": 98
+          },
+          {
+            "path": "payload.data.data.data.chat.group_id",
+            "types": {
+              "null": 48
+            },
+            "presence": 98
+          },
+          {
+            "path": "payload.data.data.data.chat.id",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.is_read",
+            "types": {
+              "number": 48
+            },
+            "presence": 98,
+            "numberRange": [0, 0],
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.media",
+            "types": {
+              "null": 48
+            },
+            "presence": 98
+          },
+          {
+            "path": "payload.data.data.data.chat.media_id",
+            "types": {
+              "null": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.chat.metadata",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "json-like": 49
+            },
+            "stringLength": [47, 675]
+          },
+          {
+            "path": "payload.data.data.data.chat.organization_id",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.sender_wa_id",
+            "types": {
+              "null": 48
+            },
+            "presence": 98
+          },
+          {
+            "path": "payload.data.data.data.chat.status",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [8, 9],
+            "enumCandidates": ["delivered"],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "payload.data.data.data.chat.type",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [8, 8],
+            "enumCandidates": ["outbound"]
+          },
+          {
+            "path": "payload.data.data.data.chat.user_id",
+            "types": {
+              "number": 49
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.chat.uuid",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [36, 36]
+          },
+          {
+            "path": "payload.data.data.data.chat.wam_id",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [62, 62]
+          },
+          {
+            "path": "payload.data.data.data.contacts",
+            "types": {
+              "array": 49
+            },
+            "presence": 98,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.data.contacts[]",
+            "types": {
+              "map": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.contacts[].input",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 49
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "payload.data.data.data.contacts[].wa_id",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 49
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.data.data.error",
+            "types": {
+              "map": 1
+            },
+            "presence": 2
+          },
+          {
+            "path": "payload.data.data.data.error.code",
+            "types": {
+              "number": 1
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.data.error.fbtrace_id",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [23, 23]
+          },
+          {
+            "path": "payload.data.data.data.error.is_transient",
+            "types": {
+              "boolean": 1
+            },
+            "presence": 100,
+            "booleans": {
+              "true": 1,
+              "false": 0
+            }
+          },
+          {
+            "path": "payload.data.data.data.error.message",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [66, 66]
+          },
+          {
+            "path": "payload.data.data.data.error.type",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [14, 14],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "payload.data.data.data.messages",
+            "types": {
+              "array": 49
+            },
+            "presence": 98,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.data.messages[]",
+            "types": {
+              "map": 49
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.data.messages[].id",
+            "types": {
+              "string": 49
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [62, 62]
+          },
+          {
+            "path": "payload.data.data.data.messages[].message_status",
+            "types": {
+              "string": 1
+            },
+            "presence": 2,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [8, 8]
+          },
+          {
+            "path": "payload.data.data.data.messaging_product",
+            "types": {
+              "string": 49
+            },
+            "presence": 98,
+            "stringFormats": {
+              "text": 49
+            },
+            "stringLength": [8, 8],
+            "enumCandidates": ["whatsapp"]
+          },
+          {
+            "path": "payload.data.data.field",
+            "types": {
+              "string": 134
+            },
+            "presence": 72.4,
+            "stringFormats": {
+              "text": 134
+            },
+            "stringLength": [8, 8],
+            "enumCandidates": ["messages"]
+          },
+          {
+            "path": "payload.data.data.message",
+            "types": {
+              "string": 1
+            },
+            "presence": 0.5,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [66, 66]
+          },
+          {
+            "path": "payload.data.data.success",
+            "types": {
+              "boolean": 50
+            },
+            "presence": 27,
+            "booleans": {
+              "true": 49,
+              "false": 1
+            }
+          },
+          {
+            "path": "payload.data.data.value",
+            "types": {
+              "map": 135
+            },
+            "presence": 73
+          },
+          {
+            "path": "payload.data.data.value.contacts",
+            "types": {
+              "array": 135
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.value.contacts[]",
+            "types": {
+              "map": 135
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.contacts[].profile",
+            "types": {
+              "map": 95
+            },
+            "presence": 70.4
+          },
+          {
+            "path": "payload.data.data.value.contacts[].profile.name",
+            "types": {
+              "string": 95
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 95
+            },
+            "stringLength": [3, 19]
+          },
+          {
+            "path": "payload.data.data.value.contacts[].user_id",
+            "types": {
+              "string": 134
+            },
+            "presence": 99.3,
+            "stringFormats": {
+              "text": 134
+            },
+            "stringLength": [19, 20]
+          },
+          {
+            "path": "payload.data.data.value.contacts[].wa_id",
+            "types": {
+              "string": 135
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 135
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.data.value.messages",
+            "types": {
+              "array": 135
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.value.messages[]",
+            "types": {
+              "map": 135
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio",
+            "types": {
+              "map": 1
+            },
+            "presence": 0.7
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.id",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 1
+            },
+            "stringLength": [16, 16]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.mime_type",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [22, 22]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.sha256",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [44, 44]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.url",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "url": 1
+            },
+            "stringLength": [161, 161]
+          },
+          {
+            "path": "payload.data.data.value.messages[].audio.voice",
+            "types": {
+              "boolean": 1
+            },
+            "presence": 100,
+            "booleans": {
+              "true": 1,
+              "false": 0
+            }
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors",
+            "types": {
+              "array": 2
+            },
+            "presence": 1.5,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[]",
+            "types": {
+              "map": 2
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].code",
+            "types": {
+              "number": 2
+            },
+            "presence": 100,
+            "integerOnly": true
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].error_data",
+            "types": {
+              "map": 2
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].error_data.details",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [40, 40]
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].message",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "payload.data.data.value.messages[].errors[].title",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [20, 20]
+          },
+          {
+            "path": "payload.data.data.value.messages[].from",
+            "types": {
+              "string": 135
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 135
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.data.value.messages[].from_user_id",
+            "types": {
+              "string": 134
+            },
+            "presence": 99.3,
+            "stringFormats": {
+              "text": 134
+            },
+            "stringLength": [19, 20]
+          },
+          {
+            "path": "payload.data.data.value.messages[].id",
+            "types": {
+              "string": 134
+            },
+            "presence": 99.3,
+            "stringFormats": {
+              "text": 134
+            },
+            "stringLength": [62, 78]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image",
+            "types": {
+              "map": 2
+            },
+            "presence": 1.5
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.caption",
+            "types": {
+              "string": 1
+            },
+            "presence": 50,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [32, 32]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.id",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 2
+            },
+            "stringLength": [16, 17]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.mime_type",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.sha256",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [44, 44]
+          },
+          {
+            "path": "payload.data.data.value.messages[].image.url",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "url": 2
+            },
+            "stringLength": [161, 162]
+          },
+          {
+            "path": "payload.data.data.value.messages[].text",
+            "types": {
+              "map": 130
+            },
+            "presence": 96.3
+          },
+          {
+            "path": "payload.data.data.value.messages[].text.body",
+            "types": {
+              "string": 130
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 112,
+              "phone": 6,
+              "numeric-string": 10,
+              "time-range e.g. \"9 AM - 10 AM\"": 2
+            },
+            "stringLength": [1, 245]
+          },
+          {
+            "path": "payload.data.data.value.messages[].timestamp",
+            "types": {
+              "string": 134
+            },
+            "presence": 99.3,
+            "stringFormats": {
+              "phone": 134
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "payload.data.data.value.messages[].type",
+            "types": {
+              "string": 134
+            },
+            "presence": 99.3,
+            "stringFormats": {
+              "text": 134
+            },
+            "stringLength": [4, 11]
+          },
+          {
+            "path": "payload.data.data.value.messages[].unsupported",
+            "types": {
+              "map": 2
+            },
+            "presence": 1.5
+          },
+          {
+            "path": "payload.data.data.value.messages[].unsupported.raw_type",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [7, 7]
+          },
+          {
+            "path": "payload.data.data.value.messages[].unsupported.type",
+            "types": {
+              "string": 2
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 2
+            },
+            "stringLength": [7, 7]
+          },
+          {
+            "path": "payload.data.data.value.messaging_product",
+            "types": {
+              "string": 134
+            },
+            "presence": 99.3,
+            "stringFormats": {
+              "text": 134
+            },
+            "stringLength": [8, 8],
+            "enumCandidates": ["whatsapp"]
+          },
+          {
+            "path": "payload.data.data.value.metadata",
+            "types": {
+              "map": 134
+            },
+            "presence": 99.3
+          },
+          {
+            "path": "payload.data.data.value.metadata.display_phone_number",
+            "types": {
+              "string": 134
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 134
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.data.value.metadata.phone_number_id",
+            "types": {
+              "string": 134
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 134
+            },
+            "stringLength": [16, 16]
+          },
+          {
+            "path": "payload.data.from",
+            "types": {
+              "string": 1
+            },
+            "presence": 0.5,
+            "stringFormats": {
+              "phone": 1
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "payload.data.full_name",
+            "types": {
+              "string": 4
+            },
+            "presence": 2,
+            "stringFormats": {
+              "text": 4
+            },
+            "stringLength": [5, 10]
+          },
+          {
+            "path": "payload.data.message",
+            "types": {
+              "string": 5
+            },
+            "presence": 2.5,
+            "stringFormats": {
+              "text": 5
+            },
+            "stringLength": [22, 35]
+          },
+          {
+            "path": "payload.data.phone",
+            "types": {
+              "string": 5
+            },
+            "presence": 2.5,
+            "stringFormats": {
+              "phone": 5
+            },
+            "stringLength": [13, 13]
+          },
+          {
+            "path": "payload.data.status",
+            "types": {
+              "string": 1
+            },
+            "presence": 0.5,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [9, 9],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "payload.data.value",
+            "types": {
+              "map": 10
+            },
+            "presence": 5
+          },
+          {
+            "path": "payload.data.value.contacts",
+            "types": {
+              "array": 10
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.value.contacts[]",
+            "types": {
+              "map": 10
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.value.contacts[].profile",
+            "types": {
+              "map": 1
+            },
+            "presence": 10
+          },
+          {
+            "path": "payload.data.value.contacts[].profile.name",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [6, 6]
+          },
+          {
+            "path": "payload.data.value.contacts[].user_id",
+            "types": {
+              "string": 1
+            },
+            "presence": 10,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [19, 19]
+          },
+          {
+            "path": "payload.data.value.contacts[].wa_id",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 10
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.value.messages",
+            "types": {
+              "array": 10
+            },
+            "presence": 100,
+            "arrayLength": {
+              "max": 1,
+              "avg": 1
+            }
+          },
+          {
+            "path": "payload.data.value.messages[]",
+            "types": {
+              "map": 10
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.value.messages[].from",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 10
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.value.messages[].from_user_id",
+            "types": {
+              "string": 1
+            },
+            "presence": 10,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [19, 19]
+          },
+          {
+            "path": "payload.data.value.messages[].id",
+            "types": {
+              "string": 6
+            },
+            "presence": 60,
+            "stringFormats": {
+              "text": 6
+            },
+            "stringLength": [11, 26]
+          },
+          {
+            "path": "payload.data.value.messages[].text",
+            "types": {
+              "map": 10
+            },
+            "presence": 100
+          },
+          {
+            "path": "payload.data.value.messages[].text.body",
+            "types": {
+              "string": 10
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 8,
+              "numeric-string": 2
+            },
+            "stringLength": [1, 5]
+          },
+          {
+            "path": "payload.data.value.messages[].timestamp",
+            "types": {
+              "string": 1
+            },
+            "presence": 10,
+            "stringFormats": {
+              "phone": 1
+            },
+            "stringLength": [10, 10]
+          },
+          {
+            "path": "payload.data.value.messages[].type",
+            "types": {
+              "string": 1
+            },
+            "presence": 10,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [4, 4]
+          },
+          {
+            "path": "payload.data.value.messaging_product",
+            "types": {
+              "string": 1
+            },
+            "presence": 10,
+            "stringFormats": {
+              "text": 1
+            },
+            "stringLength": [8, 8],
+            "enumHiddenOneOffValues": 1
+          },
+          {
+            "path": "payload.data.value.metadata",
+            "types": {
+              "map": 1
+            },
+            "presence": 10
+          },
+          {
+            "path": "payload.data.value.metadata.display_phone_number",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "phone": 1
+            },
+            "stringLength": [12, 12]
+          },
+          {
+            "path": "payload.data.value.metadata.phone_number_id",
+            "types": {
+              "string": 1
+            },
+            "presence": 100,
+            "stringFormats": {
+              "numeric-string": 1
+            },
+            "stringLength": [16, 16]
+          },
+          {
+            "path": "payload.event",
+            "types": {
+              "string": 200
+            },
+            "presence": 100,
+            "stringFormats": {
+              "text": 200
+            },
+            "stringLength": [12, 16],
+            "enumCandidates": ["message.received", "message.sent"]
+          },
+          {
+            "path": "read",
+            "types": {
+              "boolean": 5
+            },
+            "presence": 2.5,
+            "booleans": {
+              "true": 0,
+              "false": 5
+            }
+          },
+          {
+            "path": "supported",
+            "types": {
+              "boolean": 200
+            },
+            "presence": 100,
+            "booleans": {
+              "true": 200,
+              "false": 0
+            }
+          }
+        ]
+      },
+      "subcollections": [],
+      "count": 447
+    }
+  ]
+}
