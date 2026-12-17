@@ -26,6 +26,7 @@ import { randomBytes } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 
 import { config } from '#src/config/index.js';
+import { runInBackground } from '#src/core/background.js';
 import { runTransaction } from '#src/core/db/transaction.js';
 import {
   BadGatewayError,
@@ -881,12 +882,12 @@ async function openOrder(userUid, sel, input, log, now) {
   if (viaLinks) {
     groupBookingLog.created(stored, log);
     // Each member's link by WhatsApp + email: not awaited, never fails the booking.
-    void orderNotifications.groupPaymentLinks(stored, log);
+    runInBackground(orderNotifications.groupPaymentLinks(stored, log));
     return { order: viewOrder(stored), groupBooking: viewGroupDetails(stored) };
   }
   // Teammate invites (share, split breakdown, their Razorpay Payment Link, hold window): not
   // awaited, never fails the order.
-  if (mode === PAYMENT_MODE.SPLIT) void orderNotifications.splitCreated(stored, log);
+  if (mode === PAYMENT_MODE.SPLIT) runInBackground(orderNotifications.splitCreated(stored, log));
   return { order: viewOrder(stored), checkout };
 }
 

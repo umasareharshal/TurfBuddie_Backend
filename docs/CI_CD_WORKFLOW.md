@@ -154,8 +154,8 @@ Team), then import the prepared rulesets:
 `.github/rulesets/main-branch.json`, then `.github/rulesets/release-tags.json`. Or with the CLI:
 
 ```bash
-gh api -X POST repos/umasareharshal/Turf_Backend/rulesets --input .github/rulesets/main-branch.json
-gh api -X POST repos/umasareharshal/Turf_Backend/rulesets --input .github/rulesets/release-tags.json
+gh api -X POST repos/umasareharshal/TurfBuddie_Backend/rulesets --input .github/rulesets/main-branch.json
+gh api -X POST repos/umasareharshal/TurfBuddie_Backend/rulesets --input .github/rulesets/release-tags.json
 ```
 
 `main-branch.json` enforces on `main`:
