@@ -59,43 +59,94 @@ Hobby limits to keep in mind:
 ]
 ```
 
-## Steps
+## Environments and how they deploy
 
-1. **Import the repo.** On vercel.com, choose Add New → Project and select the GitHub repo.
-   - Framework preset: **Other**. Leave the build command empty and the output directory unset.
-   - Install command: `npm ci`.
-   - Production branch: `main`. Every other branch gets a Preview deployment.
-2. **Node version.** In Settings → General, choose Node.js **22.x** (matches `.nvmrc` and
-   `engines`).
-3. **Environment variables** (Settings → Environment Variables). `.env.*` files and `secrets/`
-   are never deployed, so every value goes in here. Use `.env.example` as the list.
-   - `NODE_ENV=production`
-   - `FIREBASE_SERVICE_ACCOUNT_KEY`: the service account JSON on **one line**.
-     `FIREBASE_SERVICE_ACCOUNT_PATH` does not work, because the file is not deployed.
-   - `CRON_SECRET`: a random value, at least 16 characters (`openssl rand -hex 32`). The same
-     value goes in the cron-job.org headers.
+GitHub Actions deploys; Vercel only hosts. `vercel.json` turns off Vercel's own Git deployments
+(`"git": { "deploymentEnabled": false }`), so nothing reaches Vercel without passing CI and Security
+first. Details: [CI_CD_WORKFLOW.md](CI_CD_WORKFLOW.md#deployment-vercel).
+
+| Environment | Vercel environment | Deployed by                                                       | Credentials                                  |
+| ----------- | ------------------ | ----------------------------------------------------------------- | -------------------------------------------- |
+| Staging     | Preview            | `deploy-staging.yml`, on every push to `develop` once checks pass | DEV Firebase project, Razorpay **test** keys |
+| Production  | Production         | `release.yml`, on a `vX.Y.Z` tag on `main` once checks pass       | Production Firebase, Razorpay **live** keys  |
+
+## Setup (once)
+
+1. **Create and link the project** from a terminal in the repository:
+
+   ```bash
+   npm i -g vercel
+   vercel login
+   vercel link        # create a new project, e.g. turfbuddie-backend
+   ```
+
+   `vercel link` writes `.vercel/project.json` (git-ignored) with `orgId` and `projectId`.
+   Do not connect the Git repository in the Vercel dashboard; deployments come from GitHub
+   Actions (and `vercel.json` disables Git deployments in case it is connected).
+
+2. **Project settings** (vercel.com → the project → Settings):
+   - General → Node.js Version: **22.x** (matches `.nvmrc` and `engines`). Framework preset
+     **Other**; the install command comes from `vercel.json`.
+   - Deployment Protection → **Vercel Authentication: off**. Otherwise every Preview (staging) URL
+     asks for a Vercel login, and the apps, Razorpay test webhooks and cron-job.org cannot reach
+     staging. (Alternative: keep it on and use "Protection Bypass for Automation", which every
+     caller would have to send.)
+
+3. **Environment variables** (Settings → Environment Variables). `.env.*` files and `secrets/` are
+   never deployed, so every value goes in here, once for **Production** and once for **Preview**.
+   Use `.env.example` as the list.
+   - `NODE_ENV=production` in both. Staging then checks the same required settings as production,
+     filled with DEV and test values.
+   - `FIREBASE_SERVICE_ACCOUNT_KEY`: the service account JSON on **one line** (production project
+     for Production, DEV project for Preview). `FIREBASE_SERVICE_ACCOUNT_PATH` does not work,
+     because the file is not deployed.
+   - `CRON_SECRET`: a random value, at least 16 characters (`openssl rand -hex 32`), **different**
+     for Production and Preview. The same value goes in that environment's cron-job.org headers.
    - `TRUST_PROXY=true`, `LOG_FORMAT=json`, `LOG_COLORS=false`
-   - `CORS_ORIGINS`: the web app's origins.
-   - The rest that production requires: `WEBHOOK_SECRET`, `OTP_HMAC_SECRET`, `RAZORPAY_*`,
-     `HELLOTICK_*`, SMTP, `WEB_APP_URL`, templates, …
+   - `CORS_ORIGINS`: the web app's origins (the staging web app for Preview).
+   - The rest that production requires: `WEBHOOK_SECRET`, `OTP_HMAC_SECRET`, `RAZORPAY_*` (live
+     keys for Production, test keys for Preview), `HELLOTICK_*`, SMTP, `WEB_APP_URL`, templates, …
    - Leave `PORT` unset. `ORDER_SWEEP_INTERVAL_SECONDS` has no effect on Vercel.
-   - Scope the values per environment: **Preview** gets the DEV Firebase project and Razorpay
-     test keys, and **Production** gets the live ones.
-4. **Deploy**, then check `GET https://<project>.vercel.app/health`.
-5. **Set up the jobs** on cron-job.org (see the plan section above). Before that, run one by
-   hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/internal/jobs/orders`
+
+4. **GitHub secrets and variables**: see
+   [CI_CD_WORKFLOW.md](CI_CD_WORKFLOW.md#1-secrets-and-variables-manual) (`VERCEL_TOKEN`,
+   `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STAGING_ALIAS`, `VERCEL_PRODUCTION_URL`).
+
+5. **First deployments**
+   - Staging: merge to `develop` (or Actions → Deploy staging → Run workflow). The run summary
+     shows the URL.
+   - Production: release `v0.1.0` as in
+     [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md#release-workflow).
+   - Check `GET https://<host>/health` on both.
+
+6. **Scheduled jobs** on cron-job.org (see the plan section above), for production and, with
+   longer intervals to save Hobby usage, for staging. Before that, run one by hand:
+   `curl -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/internal/jobs/orders`
    should answer `{ "success": true, "data": { "job": "orders", ... } }`.
-6. **Point the webhooks at the new URL.**
-   - Razorpay: `https://<host>/api/payment/webhook`, with the events listed in `.env.example`.
-   - HelloTick: `https://<host>/api/hellotick/webhook`.
-7. **Custom domain (optional).** In Settings → Domains, add e.g. `api.turfbuddie.com` and its DNS
-   record, then update the webhook URLs and the apps' base URL.
-8. **Watch the logs** (Project → Logs) for the first day. Look for the `Scheduled job finished`
-   lines and for webhooks answering 200.
 
-The region is `bom1` (Mumbai), set in `vercel.json`. Functions may run for up to 60 s (the Hobby limit).
+7. **Webhooks**
+   - Razorpay **live** mode: `https://<production host>/api/payment/webhook`; Razorpay **test**
+     mode: `https://<staging host>/api/payment/webhook`. Events are listed in `.env.example`.
+   - HelloTick: `https://<production host>/api/hellotick/webhook`.
 
-## Deploying from the CLI
+8. **Custom domain (optional).** Settings → Domains: add e.g. `api.turfbuddie.com` (production)
+   and its DNS record, then set `VERCEL_PRODUCTION_URL` to it and update the webhook URLs and the
+   apps' base URL.
 
-`vercel deploy` uploads the local folder. [.vercelignore](../.vercelignore) keeps `secrets/` and
-`.env.*` out of the upload. Deploying from Git is preferred.
+9. **Watch the logs** (Project → Logs) for the first day: `Scheduled job finished` lines and
+   webhooks answering 200. Check Settings → Usage regularly: on Hobby, staging and production
+   share the 4 hours of Active CPU a month.
+
+The region is `bom1` (Mumbai), set in `vercel.json`. Functions may run for up to 60 s (the Hobby
+limit).
+
+## Rolling back
+
+Vercel keeps every deployment. Project → Deployments → pick the last good production deployment →
+**Instant Rollback** (or `vercel rollback`). Then fix forward with a new release; the next tag
+deploys normally.
+
+## Deploying from the CLI (emergencies only)
+
+`vercel deploy --prod` from a laptop skips every check. [.vercelignore](../.vercelignore) keeps
+`secrets/` and `.env.*` out of the upload. Prefer a hotfix release.

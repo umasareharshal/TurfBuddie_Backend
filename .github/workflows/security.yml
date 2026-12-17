@@ -1,5 +1,5 @@
 # Security scans: SAST, dependencies and licenses, secrets. Runs on every PR, on main and
-# develop, weekly on main
+# develop (inside "Deploy staging", via workflow_call), weekly on main
 # (to catch new advisories for unchanged code) and on demand. Never deploys.
 #
 # Blocking threshold: repository variable SECURITY_FAIL_SEVERITY (LOW|MEDIUM|HIGH|CRITICAL,
@@ -10,10 +10,11 @@ name: Security
 on:
   pull_request:
   push:
-    branches: [main, develop]
+    branches: [main] # develop: run by deploy-staging.yml
   schedule:
     - cron: '30 2 * * 1' # Mondays 08:00 IST
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
