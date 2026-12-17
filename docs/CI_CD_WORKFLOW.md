@@ -1,7 +1,8 @@
 # CI/CD workflow
 
 GitHub Actions runs every quality and security check on pull requests and on `develop` and
-`main`, and publishes releases from version tags on `main`. PR workflows never deploy.
+`main`, deploys `develop` to staging and version tags on `main` to production (Vercel), and
+publishes releases. PR workflows never deploy.
 
 ## Overview
 
@@ -18,27 +19,31 @@ feature branch ── push ──► Pull request to develop   (hotfix/* and the
                                          ▼
                  all checks green + conversations resolved (+ approval)
                                          ▼
-                 squash merge to develop ──► CI + Security run on develop ──► deploy DEV (phase 7)
+                 squash merge to develop ──► Deploy staging: CI + Security ──► deploy STAGING (Vercel Preview)
                                          ▼
                  release PR develop → main (merge commit) ──► CI + Security run on main
                                          ▼
-                 tag vX.Y.Z ──► Release: verify ──► GitHub Release ──► deploy production (phase 7)
+                 tag vX.Y.Z ──► Release: verify ──► deploy PRODUCTION (Vercel) ──► GitHub Release
 ```
 
 ## Workflows
 
-| File                             | Trigger                                                             | Jobs (check names)                                                                 | Permissions                                                 |
-| -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `.github/workflows/ci.yml`       | PR, push to `main`/`develop`, manual                                | Lint and format · Unit tests (Node 22/24) · Integration tests (manual runs only)   | read                                                        |
-| `.github/workflows/security.yml` | PR, push to `main`/`develop`, Mondays 08:00 IST (on `main`), manual | SAST (Semgrep) · Dependencies and licenses (Trivy, npm audit) · Secrets (Gitleaks) | read (+ `security-events: write` for optional SARIF upload) |
-| `.github/workflows/release.yml`  | Tag `vX.Y.Z` pushed                                                 | Verify release · Publish GitHub Release                                            | read; publish job `contents: write`                         |
-| `.github/dependabot.yml`         | Weekly                                                              | Update PRs for npm and GitHub Actions, into `develop`                              | -                                                           |
+| File                                   | Trigger                                                                                          | Jobs (check names)                                                                 | Permissions                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `.github/workflows/ci.yml`             | PR, push to `main`, manual; on `develop` called by Deploy staging                                | Lint and format · Unit tests (Node 22/24) · Integration tests (manual runs only)   | read                                                        |
+| `.github/workflows/security.yml`       | PR, push to `main`, Mondays 08:00 IST (on `main`), manual; on `develop` called by Deploy staging | SAST (Semgrep) · Dependencies and licenses (Trivy, npm audit) · Secrets (Gitleaks) | read (+ `security-events: write` for optional SARIF upload) |
+| `.github/workflows/deploy-staging.yml` | Push to `develop`, manual                                                                        | CI · Security (reusable) · Deploy to staging (Vercel Preview)                      | read                                                        |
+| `.github/workflows/release.yml`        | Tag `vX.Y.Z` pushed                                                                              | Verify release · Deploy to production (Vercel) · Publish GitHub Release            | read; deploy `actions: read`; publish `contents: write`     |
+| `.github/dependabot.yml`               | Weekly                                                                                           | Update PRs for npm and GitHub Actions, into `develop`                              | -                                                           |
 
 Supporting files:
 
 | File                                  | Purpose                                                         |
 | ------------------------------------- | --------------------------------------------------------------- |
 | `.github/scripts/security-report.mjs` | Turns scanner JSON into a summary table, annotations, pass/fail |
+| `.github/scripts/vercel-deploy.sh`    | Pull settings, build and deploy with the pinned Vercel CLI      |
+| `.github/scripts/health-check.sh`     | Waits for `GET /health` to answer 200 after a deploy            |
+| `vercel.json`                         | Vercel function, region, rewrites; Git deployments off          |
 | `trivy.yaml`, `.trivyignore`          | Trivy scanners, skipped paths, license policy, exceptions       |
 | `.semgrepignore`                      | Paths Semgrep skips (tests, docs, Postman)                      |
 | `.gitleaks.toml`, `.gitleaksignore`   | Gitleaks rules and false-positive fingerprints                  |
@@ -91,6 +96,11 @@ Settings marked **manual** cannot be stored in the repository and must be set on
 | `TEST_FIREBASE_PROJECT_ID`     | Variable | Optional. Default `turfbuddie-dev`                                        |
 | `FIREBASE_DEV_STORAGE_BUCKET`  | Variable | Optional. Default `turfbuddie-dev.firebasestorage.app`                    |
 | `CODE_SCANNING_ENABLED`        | Variable | Optional. `true` only with code scanning available                        |
+| `VERCEL_TOKEN`                 | Secret   | Vercel → Account Settings → Tokens; scope: your account, with an expiry   |
+| `VERCEL_ORG_ID`                | Secret   | `orgId` from `.vercel/project.json` (after `vercel link`)                 |
+| `VERCEL_PROJECT_ID`            | Secret   | `projectId` from `.vercel/project.json`                                   |
+| `VERCEL_STAGING_ALIAS`         | Variable | Optional. Fixed staging host, e.g. `turfbuddie-api-staging.vercel.app`    |
+| `VERCEL_PRODUCTION_URL`        | Variable | Optional. Production host for the health check, e.g. `api.turfbuddie.com` |
 
 Also add `FIREBASE_DEV_SERVICE_ACCOUNT` under **Settings > Secrets and variables > Dependabot**,
 otherwise integration tests fail on Dependabot PRs (they do not receive Actions secrets).
@@ -154,8 +164,8 @@ Team), then import the prepared rulesets:
 `.github/rulesets/main-branch.json`, then `.github/rulesets/release-tags.json`. Or with the CLI:
 
 ```bash
-gh api -X POST repos/umasareharshal/Turf_Backend/rulesets --input .github/rulesets/main-branch.json
-gh api -X POST repos/umasareharshal/Turf_Backend/rulesets --input .github/rulesets/release-tags.json
+gh api -X POST repos/umasareharshal/TurfBuddie_Backend/rulesets --input .github/rulesets/main-branch.json
+gh api -X POST repos/umasareharshal/TurfBuddie_Backend/rulesets --input .github/rulesets/release-tags.json
 ```
 
 `main-branch.json` enforces on `main`:
@@ -206,7 +216,9 @@ and are updated by hand, monthly:
    `GITLEAKS_VERSION`/`GITLEAKS_SHA256`.
 3. **Semgrep:** `docker buildx imagetools inspect semgrep/semgrep:<version>` shows the digest;
    update `SEMGREP_IMAGE` to `semgrep/semgrep:<version>@sha256:<digest>`.
-4. Open a PR titled `ci(security): update scanners`. The Security checks in that PR prove the new
+4. **Vercel CLI:** `npm view vercel time --json` lists release dates; set `VERCEL_CLI_VERSION`
+   in both `deploy-staging.yml` and `release.yml`.
+5. Open a PR titled `ci(security): update scanners`. The Security checks in that PR prove the new
    versions work.
 
 To pin a new Action: `git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>` gives the
@@ -220,18 +232,35 @@ See [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md#release-workflow). The `Releas
 2. Runs lint and unit tests on the tagged commit.
 3. Publishes a GitHub Release with notes generated from merged PRs (`-rc` tags become pre-releases).
 
-## Deployment (phase 7, planned)
+## Deployment (Vercel)
 
-Deployment will be added to `release.yml` once the AWS service is chosen. Requirements already
-decided:
+Hosting is Vercel (Hobby plan); setup and environment variables are in
+[deploy-vercel.md](deploy-vercel.md). GitHub Actions deploys with the Vercel CLI (pinned in the
+workflows as `VERCEL_CLI_VERSION`); Vercel's own Git deployments are off in `vercel.json`, so
+nothing deploys without green checks.
 
-- Production deploys only from version tags on `main`; `develop` may auto-deploy to a DEV/staging environment. Never from PRs or work branches.
-- A protected GitHub **environment** `production` with manual approval (needs a paid plan for
-  private repositories; until then the tag itself is the approval).
-- AWS access through **GitHub OIDC** and an IAM role limited to the deploy action: no
-  long-lived AWS keys in GitHub secrets.
-- Production secrets stay in AWS (Secrets Manager with ECS, or the service's encrypted environment settings with Lightsail), never in GitHub or the image.
-- A Dockerfile, scanned by Trivy (misconfig plus image scan) before it is pushed.
+| What              | When                                   | Gate                                                                                                                          |
+| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Staging (Preview) | Every push to `develop`, or manual run | CI and Security pass in the same run (`deploy-staging.yml`)                                                                   |
+| Production        | Tag `vX.Y.Z` on `main`                 | Tag matches `package.json`, on `main`, lint + tests, and CI and Security passed on the tagged commit (waits up to 20 minutes) |
+| Nothing           | PRs, work branches, `-rc` tags         | Pre-release tags publish a GitHub pre-release only                                                                            |
+
+Each deploy runs `vercel pull` (settings and that environment's variables), `vercel build`,
+`vercel deploy --prebuilt`, then a health check of `/health`. Staging is re-pointed to
+`VERCEL_STAGING_ALIAS` when it is set. The run summary shows the deployment URL.
+
+- Until the three `VERCEL_*` secrets exist, the staging deploy is skipped with a notice and a
+  release fails at its deploy step (the GitHub Release is then not published).
+- The GitHub Release is published only after production is deployed and healthy.
+- Rollback: Vercel → Deployments → **Instant Rollback** to the previous production deployment,
+  then fix forward with a new release.
+- Production secrets live only in Vercel's encrypted environment variables, never in GitHub or
+  the repository. GitHub holds only the deploy token.
+- A protected GitHub environment `production` with manual approval needs a paid plan for private
+  repositories; until then the tag is the approval. With a paid plan, add `environment: production`
+  to the deploy job in `release.yml` and move the `VERCEL_*` secrets into that environment.
+- Vercel token: give it an expiry, rotate it before it expires (update `VERCEL_TOKEN`), and
+  revoke it at once if it leaks.
 
 ## Validating this setup
 
@@ -248,7 +277,10 @@ After the first push of these workflows:
 5. **SAST gate:** in a throwaway branch, add `app.get('/x', (req, res) => res.send(eval(req.query.q)))`:
    "SAST (Semgrep)" reports it.
 6. **Schedule:** Actions > Security > Run workflow (manual run) on `main` passes.
-7. **Release:** open the release PR `develop` → `main`, merge with a merge commit, tag `v0.1.0` and check the GitHub Release.
+7. **Staging:** merge to `develop`: Deploy staging runs CI, Security, then deploys; open the URL in
+   the summary and check `/health`.
+8. **Release:** open the release PR `develop` → `main`, merge with a merge commit, tag `v0.1.0`:
+   the production deploy runs, then the GitHub Release is published.
 
 ## Adding a new developer
 

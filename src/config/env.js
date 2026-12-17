@@ -46,6 +46,11 @@ const envSchema = z
     APP_CHECK_MODE: z.enum(['off', 'monitor', 'enforce']).optional(),
     // HMAC secret for POST /api/webhook/block-slot (header x-turfbuddie-signature).
     WEBHOOK_SECRET: z.string().trim().min(16).optional(),
+    // Bearer token for the scheduled job endpoints (/api/internal/jobs/*). Vercel Cron sends
+    // `Authorization: Bearer <CRON_SECRET>`. Unset = the endpoints refuse every call.
+    CRON_SECRET: z.string().trim().min(16).optional(),
+    // Set by Vercel on its deployments (1); the background order sweep cannot run there.
+    VERCEL: z.string().trim().optional(),
     // Integration tests and the DEV seed script only write to this Firebase project id.
     TEST_FIREBASE_PROJECT_ID: z.string().trim().optional(),
 
@@ -273,6 +278,13 @@ const envSchema = z
         code: 'custom',
         path: ['WEBHOOK_SECRET'],
         message: 'WEBHOOK_SECRET is required in production',
+      });
+    }
+    if (env.VERCEL && !env.CRON_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CRON_SECRET'],
+        message: 'CRON_SECRET is required on Vercel (the scheduled jobs run through it)',
       });
     }
     if (!env.OTP_HMAC_SECRET) {

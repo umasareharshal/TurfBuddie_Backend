@@ -1,6 +1,8 @@
-# Creates a GitHub Release when a version tag (vX.Y.Z) is pushed from main.
-# Deployment to AWS will be added here in phase 7, behind a protected "production" environment
-# with manual approval. PRs never deploy. Docs: docs/CI_CD_WORKFLOW.md (Releases)
+# Release from a version tag pushed from main: verify, deploy to PRODUCTION on Vercel, then
+# publish the GitHub Release. vX.Y.Z deploys; pre-release tags (vX.Y.Z-rc.1) only publish a
+# pre-release. The tag is the approval (a protected environment needs a paid plan for private
+# repositories). PRs and branches never deploy to production.
+# Docs: docs/CI_CD_WORKFLOW.md (Releases, Deployment)
 name: Release
 
 on:
@@ -13,6 +15,9 @@ permissions:
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  VERCEL_CLI_VERSION: 68.9.0 # keep in step with deploy-staging.yml
 
 jobs:
   verify:
@@ -46,9 +51,68 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  deploy:
+    name: Deploy to production (Vercel)
+    needs: verify
+    if: ${{ !contains(github.ref_name, '-') }} # pre-release tags never reach production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read # look up the CI and Security runs of the tagged commit
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      PRODUCTION_URL: ${{ vars.VERCEL_PRODUCTION_URL }}
+    steps:
+      - name: CI and Security passed on this commit (waits up to 20 minutes)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          check() { # prints success | pending | failed for one workflow on this commit
+            gh api "repos/$REPO/actions/workflows/$1/runs?head_sha=$GITHUB_SHA&per_page=20" \
+              --jq '[.workflow_runs[] | {status, conclusion}] as $r
+                    | if any($r[]; .conclusion == "success") then "success"
+                      elif any($r[]; .status != "completed") or ($r | length) == 0 then "pending"
+                      else "failed" end'
+          }
+          for attempt in $(seq 1 40); do
+            ci="$(check ci.yml)"; sec="$(check security.yml)"
+            echo "Attempt $attempt: CI=$ci Security=$sec"
+            if [ "$ci" = success ] && [ "$sec" = success ]; then exit 0; fi
+            if [ "$ci" = failed ] || [ "$sec" = failed ]; then
+              echo "::error title=Checks failed::CI or Security failed on $GITHUB_SHA. Fix it on main and release a new version."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error title=Checks not finished::CI and Security did not pass on $GITHUB_SHA within 20 minutes. Re-run this job once they are green."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Build and deploy (Production)
+        id: deploy
+        run: bash .github/scripts/vercel-deploy.sh production
+      - name: Health check
+        env:
+          URL: ${{ env.PRODUCTION_URL || steps.deploy.outputs.url }}
+        run: bash .github/scripts/health-check.sh "$URL"
+
   publish:
     name: Publish GitHub Release
-    needs: verify
+    needs: [verify, deploy]
+    # Pre-release tags skip deploy; every other tag publishes only after a successful deploy.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
