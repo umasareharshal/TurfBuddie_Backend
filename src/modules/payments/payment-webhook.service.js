@@ -92,8 +92,10 @@ async function handleOrderPayment(type, payment, order, log) {
   if (type === 'payment.authorized') {
     // When the member paid decides whether it was in time, not when the webhook arrived.
     result = await orderLifecycle.paymentAuthorized({ ...ref, paidAt: paidAtOf(payment) }, log);
-  } else if (type === 'payment.captured') result = await orderLifecycle.paymentCaptured(ref, log);
-  else {
+  } else if (type === 'payment.captured') {
+    // The organizer's share is auto-captured: its deadline is judged by when they paid.
+    result = await orderLifecycle.paymentCaptured({ paidAt: paidAtOf(payment), ...ref }, log);
+  } else {
     const reason = [payment.error_description, payment.error_reason].filter(Boolean).join(' / ');
     result = await orderLifecycle.paymentFailed({ ...ref, reason }, log);
   }

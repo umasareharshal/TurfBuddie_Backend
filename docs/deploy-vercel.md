@@ -6,12 +6,12 @@ is not used on Vercel. It is still how the API runs locally (`npm run dev`) or o
 
 ## How it differs from a normal server
 
-| Normal server (`src/server.js`)                                                   | On Vercel                                                                                                                                                                       |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setInterval` order sweep every `ORDER_SWEEP_INTERVAL_SECONDS`                    | cron-job.org calls `/api/internal/jobs/orders` every minute                                                                                                                     |
-| `npm run payments:jobs` / `coaching:jobs` / `notifications:jobs` from a scheduler | cron-job.org calls `/api/internal/jobs/{payments,coaching,notifications}`                                                                                                       |
-| Work not awaited after the response just keeps running                            | It goes through `runInBackground()` ([src/core/background.js](../src/core/background.js)), which hands it to Vercel's `waitUntil` so the function stays alive until it finishes |
-| Request body: no platform limit                                                   | 4.5 MB per request. Each upload is capped at 4 MB, and a form with several files must stay under 4.5 MB in total                                                                |
+| Normal server (`src/server.js`)                                                                 | On Vercel                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setInterval` order sweep every `ORDER_SWEEP_INTERVAL_SECONDS`                                  | cron-job.org calls `/api/internal/jobs/orders` every minute                                                                                                                     |
+| `npm run payments:jobs` / `turf:jobs` / `coaching:jobs` / `notifications:jobs` from a scheduler | cron-job.org calls `/api/internal/jobs/{payments,turf,coaching,notifications}`                                                                                                  |
+| Work not awaited after the response just keeps running                                          | It goes through `runInBackground()` ([src/core/background.js](../src/core/background.js)), which hands it to Vercel's `waitUntil` so the function stays alive until it finishes |
+| Request body: no platform limit                                                                 | 4.5 MB per request. Each upload is capped at 4 MB, and a form with several files must stay under 4.5 MB in total                                                                |
 
 The job endpoints accept GET or POST with `Authorization: Bearer <CRON_SECRET>`.
 Without the secret they answer 401. Every job is idempotent, so an overlapping or repeated run
@@ -29,6 +29,7 @@ calls the job URLs. Its free plan allows every-minute schedules and custom heade
 | ------------------------------------------------ | ---------------- |
 | `https://<host>/api/internal/jobs/orders`        | every minute     |
 | `https://<host>/api/internal/jobs/payments`      | every 5 minutes  |
+| `https://<host>/api/internal/jobs/turf`          | every 5 minutes  |
 | `https://<host>/api/internal/jobs/notifications` | every 5 minutes  |
 | `https://<host>/api/internal/jobs/coaching`      | every 15 minutes |
 
@@ -54,6 +55,7 @@ Hobby limits to keep in mind:
 "crons": [
   { "path": "/api/internal/jobs/orders", "schedule": "* * * * *" },
   { "path": "/api/internal/jobs/payments", "schedule": "*/5 * * * *" },
+  { "path": "/api/internal/jobs/turf", "schedule": "*/5 * * * *" },
   { "path": "/api/internal/jobs/notifications", "schedule": "*/5 * * * *" },
   { "path": "/api/internal/jobs/coaching", "schedule": "*/15 * * * *" }
 ]

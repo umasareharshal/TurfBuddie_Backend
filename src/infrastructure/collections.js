@@ -41,6 +41,8 @@ export const COLLECTIONS = Object.freeze({
   SQUAD_LISTINGS: 'squadListings',
   TOURNAMENTS: 'Tournaments',
   TURFS: 'Turfs',
+  TURF_BOOKINGS: 'turfBookings', // new: Partner App slot bookings, one per booking
+  TURF_BOOKING_LOCKS: 'turfBookingLocks', // new: one per turf, serialises slot bookings and edits
   USERS: 'users',
   WHATSAPP_CHAT_LOGS: 'whatsappChatLogs',
   WHATSAPP_INCOMING_MESSAGES: 'whatsappIncomingMessages',

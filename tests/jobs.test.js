@@ -8,6 +8,7 @@ import { trialsService } from '#src/modules/coaching/trials.service.js';
 import { reminderJobs } from '#src/modules/notifications/reminder-jobs.js';
 import { orderExpiry } from '#src/modules/orders/order-expiry.js';
 import { reconcileService } from '#src/modules/payments/reconcile.service.js';
+import { turfBookingsService } from '#src/modules/turf-bookings/turf-bookings.service.js';
 
 vi.mock('#src/infrastructure/firebase.js', () => ({
   db: {},
@@ -25,6 +26,7 @@ describe('scheduled job endpoints', () => {
     vi.spyOn(trialsService, 'runDueJobs').mockResolvedValue({ expired: 0, reminded: 2 });
     vi.spyOn(enrollmentsService, 'runDueJobs').mockResolvedValue({ holdsExpired: 1 });
     vi.spyOn(reminderJobs, 'runDue').mockResolvedValue({ booking: 4 });
+    vi.spyOn(turfBookingsService, 'runDueJobs').mockResolvedValue({ expired: 1, completed: 0 });
   });
 
   it('rejects a call without the cron secret', async () => {
@@ -53,6 +55,7 @@ describe('scheduled job endpoints', () => {
   it.each([
     ['payments', () => reconcileService.runDueJobs],
     ['notifications', () => reminderJobs.runDue],
+    ['turf', () => turfBookingsService.runDueJobs],
   ])('runs the %s job (POST)', async (job, fn) => {
     const res = await request(app)
       .post(`/api/internal/jobs/${job}`)

@@ -725,7 +725,10 @@ async function openOrder(userUid, sel, input, log, now) {
           amountPaise: amounts[index],
           reference: `ord_${orderId}_${index}`,
           notes: { kind: 'order', orderId, shareIndex: String(index), paymentMode: mode },
-          capture: mode === PAYMENT_MODE.FULL ? 'automatic' : 'manual',
+          // FULL and the organizer's share (index 0) are captured as soon as they succeed.
+          // Teammates paying through Checkout stay manual: captured together once everyone
+          // has paid (captureSplit), released if the group does not complete.
+          capture: mode === PAYMENT_MODE.FULL || index === 0 ? 'automatic' : 'manual',
         });
         razorpayOrders.set(index, created);
       }),

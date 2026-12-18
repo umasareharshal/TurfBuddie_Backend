@@ -1,0 +1,764 @@
+{
+  "info": {
+    "name": "TurfBuddie Partner App",
+    "description": "Turf slot bookings: the Partner App (turf owners) and the customer booking flow. See docs/turf-slot-bookings.md and docs/turf-owner-flow.html.\n\nSetup: select the DEV environment (postman/TurfBuddie-DEV.postman_environment.json), start the API (npm run dev), then get tokens with npm run dev:token -- --as owner (ownerToken), npm run dev:token (idToken) and --as admin (adminToken). The owner must own turfId (Turfs.ownerId).\nOrder: Create slot (saves slotId) -> Availability -> Book a slot (saves bookingId, paymentId) -> pay in Razorpay Test Checkout (UPI success@razorpay) -> Payment status -> Bookings of a date.\nCollection variables: date (YYYY-MM-DD, India) and slotId / bookingId / paymentId, filled by the requests. Requests in Planned are not built yet.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api"
+    },
+    {
+      "key": "turfId",
+      "value": ""
+    },
+    {
+      "key": "date",
+      "value": ""
+    },
+    {
+      "key": "slotId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Partner App",
+      "item": [
+        {
+          "name": "My turfs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs"]
+            },
+            "description": "Partner App start: the turf switcher with slot counts and today's bookings. Admins get every turf.\n\nReturns: { turfs: [{ id, name, active, slots: { active, total }, today: { date, bookings } }] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List slots",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/slots",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "slots"]
+            },
+            "description": "Slots screen: every slot (active and retired) with its cancelled dates ahead.\n\nReturns: { turf, slots: [{ id, court, days, start, end, capacity, price, active, cancelledDates }] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/slots",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "slots"]
+            },
+            "description": "Owner adds a slot: court, days (or \"daily\"), start, length, capacity, price (0 = free). Peak and off-peak prices are separate slots. 409 if it overlaps an active slot of the same court.\n\nReturns: 201 { slot, slots }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"court\": \"Pitch A\",\n  \"sports\": [\n    \"Football\"\n  ],\n  \"formats\": [\n    \"5v5\"\n  ],\n  \"days\": \"daily\",\n  \"start\": \"18:00\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1,\n  \"price\": 1200,\n  \"validFrom\": null,\n  \"validUntil\": null,\n  \"note\": \"Floodlit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const pick = (path) => path.split(\".\").reduce((o, k) => (o == null ? o : o[k]), body);",
+                  "if (pick(\"data.slot.id\")) pm.collectionVariables.set(\"slotId\", pick(\"data.slot.id\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update slot",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "slots", "{{slotId}}"]
+            },
+            "description": "Change price, time, days or capacity. New bookings only; booked ones keep their terms. 409 if capacity would go below the bookings already taken on a date, or the slot would overlap another on the same court.\n\nReturns: { slot }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 1400,\n  \"capacity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Retire slot",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "slots", "{{slotId}}"]
+            },
+            "description": "No new bookings on it (active: false). Booked dates still happen: cancel them with Cancel a date. active: true brings it back.\n\nReturns: { slot }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancel a date",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}/cancel-date",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "partners",
+                "me",
+                "turfs",
+                "{{turfId}}",
+                "slots",
+                "{{slotId}}",
+                "cancel-date"
+              ]
+            },
+            "description": "The turf can't host this slot that day. The date is closed first (no new bookings), then every booking on it is cancelled: paid ones refunded in full, unpaid holds closed, each customer told on WhatsApp.\n\nReturns: { slot, date, cancelledBookings: [{ id, was, refund: { status, amount } }] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{date}}\",\n  \"reason\": \"Floodlight repair\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reopen a date",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}/cancel-date/{{date}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "partners",
+                "me",
+                "turfs",
+                "{{turfId}}",
+                "slots",
+                "{{slotId}}",
+                "cancel-date",
+                "{{date}}"
+              ]
+            },
+            "description": "Opens a cancelled date again. Bookings cancelled by it stay cancelled.\n\nReturns: { slot }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bookings of a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/bookings?date={{date}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "bookings"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}"
+                }
+              ]
+            },
+            "description": "The day sheet with dashboard counts. Never lists unpaid holds, expired ones, or holds whose late payment was refunded.\n\nReturns: { turf, range, summary: { total, upcoming, confirmed, completed, noShow, cancelled, free, refundsInProgress, refundsNeedingAttention, collectedOnline, ownerShare, payoutPending }, bookings: [{ id, court, time, customer, amount, ownerShare, payoutStatus, refund, state }] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bookings of a range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/bookings?from={{date}}&to={{date}}&status=confirmed",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "bookings"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{date}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{date}}"
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed"
+                }
+              ]
+            },
+            "description": "Reports: a date range, optionally one status (confirmed, completed, no_show, cancelled).\n\nReturns: same as Bookings of a date",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mark outcome",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/bookings/{{bookingId}}/outcome",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "bookings", "{{bookingId}}", "outcome"]
+            },
+            "description": "After the slot has started: completed or no_show (no refund). 409 before the start. Unmarked bookings are completed TURF_BOOKING_AUTO_COMPLETE_HOURS after the end.\n\nReturns: { booking }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancel a booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/bookings/{{bookingId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "bookings", "{{bookingId}}", "cancel"]
+            },
+            "description": "The turf can't host one confirmed booking that has not started. Whatever was paid online is refunded in full; the customer gets WhatsApp with the reason.\n\nReturns: { booking }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Pitch waterlogged\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer",
+      "item": [
+        {
+          "name": "Availability of a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/{{turfId}}/availability?date={{date}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "{{turfId}}", "availability"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}"
+                }
+              ]
+            },
+            "description": "Slot picker: every slot that day with price, amount (with platform fee), status available | full | blocked | past, and spotsLeft. Counts holds still running and older cart / WhatsApp bookings.\n\nReturns: { turf, date, day, slots: [{ slotId, court, start, end, price, platformFee, amount, capacity, booked, spotsLeft, status }] }",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Book a slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/{{turfId}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "{{turfId}}", "bookings"]
+            },
+            "description": "Book button. Free slot: 201, confirmed, payment null. Paid: 201, awaiting_payment, held BOOKING_HOLD_MINUTES; open Razorpay Checkout with payment.checkout. The same Idempotency-Key (or the customer's own hold on that slot date) returns the same booking and order with 200.\n\nReturns: 201 { booking, payment: { paymentId, orderId, amount (paise), currency, keyId, holdExpiresAt, checkout } | null }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotId\": \"{{slotId}}\",\n  \"date\": \"{{date}}\",\n  \"sport\": \"Football\",\n  \"format\": \"5v5\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const pick = (path) => path.split(\".\").reduce((o, k) => (o == null ? o : o[k]), body);",
+                  "if (pick(\"data.booking.id\")) pm.collectionVariables.set(\"bookingId\", pick(\"data.booking.id\"));",
+                  "if (pick(\"data.payment.paymentId\")) pm.collectionVariables.set(\"paymentId\", pick(\"data.payment.paymentId\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payment status (poll)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payments/{{paymentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "{{paymentId}}"]
+            },
+            "description": "After Checkout closes, every 2-3 s until payment.status is final. While pending it asks Razorpay itself (at most every 10 s per payment), so a lost webhook still confirms.\n\nReturns: { payment: { status: created | fulfilled | rejected | expired | refunded }, result: { turfBookingId, status } }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel booking",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/turf-bookings/{{bookingId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["turf-bookings", "{{bookingId}}", "cancel"]
+            },
+            "description": "Checkout dismissed or failed (unpaid: Razorpay is asked first; paid after all -> confirmed; still authorizing -> 409, keep polling), or a confirmed booking before the cut-off (TURF_BOOKING_CANCEL_REFUND_PERCENT refunded).\n\nReturns: { booking }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "My bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/turf-bookings/mine",
+              "host": ["{{baseUrl}}"],
+              "path": ["turf-bookings", "mine"]
+            },
+            "description": "My bookings screen, latest first, with the badge to show (state).\n\nReturns: { bookings: [{ id, turf, court, start, status, amount, canCancel, cancelPolicy, refund, state }] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "One booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/turf-bookings/{{bookingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["turf-bookings", "{{bookingId}}"]
+            },
+            "description": "Booking detail.\n\nReturns: { booking }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "State table",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/turf-bookings/states",
+              "host": ["{{baseUrl}}"],
+              "path": ["turf-bookings", "states"]
+            },
+            "description": "The badge (label, tone, hint) each app shows per booking, payment and refund status; partner.visible false = never shown to the owner.\n\nReturns: { booking, payment, refund }",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Razorpay",
+      "item": [
+        {
+          "name": "Payment webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/webhooks/razorpay",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "webhooks", "razorpay"]
+            },
+            "description": "Razorpay calls it, signed with RAZORPAY_WEBHOOK_SECRET over the raw body (x-razorpay-signature). Events: payment.authorized, payment.captured, payment.failed, refund.processed, refund.failed. A wrong signature is refused; a repeated event changes nothing.\n\nReturns: { status }",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_TEST\",\n        \"order_id\": \"order_TEST\",\n        \"amount\": 121800,\n        \"currency\": \"INR\",\n        \"status\": \"captured\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Planned",
+      "item": [
+        {
+          "name": "Add an offline booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "PLANNED: not implemented yet (404). Walk-in or phone booking paid at the venue. Today: the WhatsApp owner bot's block / book commands, which the slot bookings already count.\n\nReturns: { booking }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotId\": \"{{slotId}}\",\n  \"date\": \"{{date}}\",\n  \"customerName\": \"Walk-in team\",\n  \"phone\": \"9800000000\",\n  \"amountCollected\": 1200\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Propose a new time",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/bookings/{{bookingId}}/reschedule",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "bookings", "{{bookingId}}", "reschedule"]
+            },
+            "description": "PLANNED: not implemented yet (404). Offer another slot date (status reschedule_proposed); the customer accepts or declines (full refund).\n\nReturns: { booking }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotId\": \"{{slotId}}\",\n  \"date\": \"{{date}}\",\n  \"message\": \"Rain forecast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Settlements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/settlements?from={{date}}&to={{date}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "settlements"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{date}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{date}}"
+                }
+              ]
+            },
+            "description": "PLANNED: not implemented yet (404). Per booking: paid online, platform fee, commission, refunds, net to the owner, payout status (from the payments ledger).\n\nReturns: { totals, rows }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

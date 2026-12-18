@@ -233,6 +233,20 @@ const envSchema = z
     // plan_renewal_reminder, plan_payment_failed, plan_refunded, plan_session_cancelled,
     // plan_makeup_scheduled, plan_cancelled, plan_student_left_coach.
     HELLOTICK_PLAN_TEMPLATES: z.string().trim().default(''),
+    // Turf slot bookings (Partner App slots, /api/turfs/:turfId/bookings): TurfBuddie team
+    // numbers alerted on every confirmed booking. Empty = no team alerts.
+    TURF_BOOKING_ALERT_WHATSAPP_NUMBERS: z.string().trim().default(''),
+    // Approved templates for turf slot booking messages, "event:templateName" pairs. Events:
+    // turf_booking_confirmed_customer, turf_booking_confirmed_owner, turf_booking_confirmed_team,
+    // turf_booking_cancelled. Events without a template are sent as plain text (24 h only).
+    HELLOTICK_TURF_BOOKING_TEMPLATES: z.string().trim().default(''),
+    // Turf slot bookings: how many days ahead customers can book, the customer cancellation
+    // cut-off and refund (% of the amount paid), and when an unmarked booking that ended is
+    // marked completed (0 = never, the owner marks it).
+    TURF_BOOKING_WINDOW_DAYS: z.coerce.number().int().min(1).max(180).default(30),
+    TURF_BOOKING_CANCEL_CUTOFF_HOURS: z.coerce.number().min(0).max(168).default(6),
+    TURF_BOOKING_CANCEL_REFUND_PERCENT: z.coerce.number().int().min(0).max(100).default(100),
+    TURF_BOOKING_AUTO_COMPLETE_HOURS: z.coerce.number().min(0).max(168).default(12),
     // Chat sessions and processed-message ids expire after this many days (Firestore TTL).
     WHATSAPP_DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   })

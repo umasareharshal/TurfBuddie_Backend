@@ -775,9 +775,9 @@ describe('SPLIT: organizer in the app, teammates by their own Razorpay Payment L
     // 1100 - 100 + 16.50 fee = 1016.50 -> teammate 508.00, organizer 508.50
     expect(created).toMatchObject({ status: 'pending_split', amount: 1016.5 });
     expect(checkout.participants.map((p) => p.amountPaise)).toEqual([50850, 50800]);
-    // Organizer: one manual-capture Razorpay order for Checkout in the app.
+    // Organizer: one auto-capture Razorpay order for Checkout in the app.
     expect(state.rzp.orders).toEqual([
-      expect.objectContaining({ amountPaise: 50850, capture: 'manual' }),
+      expect.objectContaining({ amountPaise: 50850, capture: 'automatic' }),
     ]);
     const [organizer, teammate] = checkout.participants;
     expect(organizer).toMatchObject({ razorpayOrderId: expect.any(String), paymentLinkUrl: null });
@@ -855,6 +855,100 @@ describe('SPLIT: organizer in the app, teammates by their own Razorpay Payment L
     });
     expect(order(orderId)).toMatchObject({ status: 'confirmed' });
     expect(state.rzp.captures.map((c) => c.paymentId)).toEqual(['pay_O0']);
+  });
+
+  it('the organizer is auto-captured: payment.captured counts, the last link books it', async () => {
+    seedCart();
+    const { order: created, checkout } = (await createOrder(splitBody)).body.data;
+    const orderId = created.orderId;
+    const [organizer] = checkout.participants;
+    state.rzp.payments.set('pay_AC0', {
+      id: 'pay_AC0',
+      status: 'captured',
+      amount: organizer.amountPaise,
+      order_id: organizer.razorpayOrderId,
+      created_at: Math.floor(Date.now() / 1000),
+    });
+    // Razorpay may deliver payment.captured before (or without) payment.authorized.
+    await webhook('payment.captured', {
+      id: 'pay_AC0',
+      order_id: organizer.razorpayOrderId,
+      amount: organizer.amountPaise,
+      created_at: Math.floor(Date.now() / 1000),
+    });
+    expect(order(orderId).shares.map((s) => s.status)).toEqual(['captured', 'pending']);
+    expect(order(orderId).status).toBe('pending_split');
+    // A late payment.authorized for the same payment changes nothing.
+    await webhook('payment.authorized', {
+      id: 'pay_AC0',
+      order_id: organizer.razorpayOrderId,
+      amount: organizer.amountPaise,
+    });
+    expect(order(orderId).shares[0].status).toBe('captured');
+
+    await payLink(orderId, 1);
+    expect(order(orderId)).toMatchObject({ status: 'confirmed' });
+    expect(state.rzp.captures).toEqual([]); // nothing left to capture by the server
+    expect(state.rzp.refunds).toEqual([]);
+  });
+
+  it('auto-captured organizer, teammate never pays: expired and the organizer refunded', async () => {
+    seedCart();
+    const { order: created, checkout } = (await createOrder(splitBody)).body.data;
+    const orderId = created.orderId;
+    const [organizer] = checkout.participants;
+    state.rzp.payments.set('pay_AX0', {
+      id: 'pay_AX0',
+      status: 'captured',
+      amount: organizer.amountPaise,
+      order_id: organizer.razorpayOrderId,
+      created_at: Math.floor(Date.now() / 1000),
+    });
+    await webhook('payment.captured', {
+      id: 'pay_AX0',
+      order_id: organizer.razorpayOrderId,
+      amount: organizer.amountPaise,
+      created_at: Math.floor(Date.now() / 1000),
+    });
+    await orderExpiry.sweep({ now: new Date(Date.now() + 31 * 60_000) });
+    await flush();
+    expect(['refund_initiated', 'expired']).toContain(order(orderId).status);
+    expect(order(orderId).shares[0]).toMatchObject({
+      status: 'captured',
+      refundStatus: 'initiated',
+    });
+    expect(state.rzp.refunds).toEqual([
+      expect.objectContaining({ paymentId: 'pay_AX0', amountPaise: organizer.amountPaise }),
+    ]);
+    expect(confirmedBookings()).toEqual([]);
+  });
+
+  it('auto-captured organizer paying after the deadline: never booked, refunded', async () => {
+    seedCart();
+    const { order: created, checkout } = (await createOrder(splitBody)).body.data;
+    const orderId = created.orderId;
+    const [organizer] = checkout.participants;
+    await payLink(orderId, 1); // the teammate paid in time
+    const late = Math.floor((Date.now() + 31 * 60_000) / 1000);
+    state.rzp.payments.set('pay_AL0', {
+      id: 'pay_AL0',
+      status: 'captured',
+      amount: organizer.amountPaise,
+      order_id: organizer.razorpayOrderId,
+      created_at: late,
+    });
+    await webhook('payment.captured', {
+      id: 'pay_AL0',
+      order_id: organizer.razorpayOrderId,
+      amount: organizer.amountPaise,
+      created_at: late,
+    });
+    await flush();
+    expect(order(orderId).status).not.toBe('confirmed');
+    expect(confirmedBookings()).toEqual([]);
+    expect(state.rzp.refunds.map((r) => r.paymentId).sort()).toEqual(
+      ['pay_AL0', order(orderId).shares[1].razorpayPaymentId].sort(),
+    );
   });
 
   it('a payment link Razorpay cannot create: 502, nothing held, no order', async () => {

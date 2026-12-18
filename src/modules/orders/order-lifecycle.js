@@ -183,6 +183,8 @@ const onTime = (order, paidAt) => paidAt.getTime() <= order.holdExpiresAt.getTim
  * (Checkout shares are judged when authorized: a late one never becomes the share's payment.)
  */
 function linkPaymentsOnTime(order, shares) {
+  // An auto-captured Checkout share (the organizer's) paid late is marked when captured.
+  if (shares.some((s) => s.paidLate)) return false;
   return shares
     .filter((s) => s.paymentLinkId)
     .every(
@@ -1496,7 +1498,15 @@ export const orderLifecycle = {
         }
 
         const at = now.toISOString();
-        const shares = applyCaptureResults(order.raw.shares, single, now);
+        // Paid after the deadline? Payment Links and auto-captured Checkout shares (the
+        // organizer's) are judged here, by Razorpay's payment time. A share already authorized
+        // with this payment was judged on time when it was authorized (its capture may
+        // legitimately come later, from captureSplit).
+        const judged = samePayment && share.status === SHARE_STATUS.AUTHORIZED;
+        const late = !isFull(order) && !judged && !onTime(order, paidAt ?? now);
+        const shares = applyCaptureResults(order.raw.shares, single, now).map((s) =>
+          late && s.index === shareIndex ? { ...s, paidLate: true } : s,
+        );
         const paymentIds = addId(order.raw.razorpayPaymentIds, paymentId);
         const orderIds = addId(order.raw.razorpayOrderIds, razorpayOrderId);
         if (CLOSED_STATUSES.includes(order.status)) {
@@ -1524,9 +1534,9 @@ export const orderLifecycle = {
           { shares, razorpayOrderIds: orderIds, razorpayPaymentIds: paymentIds, updatedAt: at },
           { tx },
         );
-        // Group booking paid after the deadline, before the sweeper closed it: the group
-        // expires now (this payment included in the refunds), it can never be confirmed.
-        if (link && !onTime(order, paidAt ?? now)) return { status: 'late_expire' };
+        // Paid after the deadline, before the sweeper closed it: the order expires now (this
+        // payment included in the refunds); `paidLate` keeps it from ever being confirmed.
+        if (late) return { status: 'late_expire' };
         return {
           status: 'captured',
           settle: allCaptured(shares),
@@ -1575,7 +1585,7 @@ export const orderLifecycle = {
       case 'late_expire':
         log.warn(
           { orderId, memberIndex: shareIndex, paymentId },
-          'Group payment arrived after the deadline: expiring the group and refunding',
+          'Split payment arrived after the deadline: expiring the order and refunding',
         );
         await close(orderId, {
           target: ORDER_STATUS.EXPIRED,
@@ -1701,7 +1711,7 @@ export const orderLifecycle = {
       };
       const result =
         paid.status === 'captured'
-          ? await orderLifecycle.paymentCaptured(ref, log)
+          ? await orderLifecycle.paymentCaptured({ ...ref, paidAt: paid.createdAt ?? null }, log)
           : await orderLifecycle.paymentAuthorized({ ...ref, paidAt: paid.createdAt }, log);
       found += 1;
       log.info(

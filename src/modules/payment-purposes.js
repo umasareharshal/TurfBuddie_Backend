@@ -6,3 +6,4 @@
 import '#src/modules/coaching/enrollments.service.js';
 import '#src/modules/coaching/trials.service.js';
 import '#src/modules/tournaments/tournament-payments.js';
+import '#src/modules/turf-bookings/turf-bookings.service.js';
