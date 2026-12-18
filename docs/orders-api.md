@@ -4,7 +4,7 @@ This API turns the player's cart into a paid booking through Razorpay.
 It supports two payment modes:
 
 - **FULL**: the player pays the whole amount, and Razorpay captures it automatically.
-- **SPLIT**: the organizer and their teammates each pay a share, and the server captures every share after all of them are authorized.
+- **SPLIT**: the organizer and their teammates each pay a share. The organizer's share is captured as soon as they pay; teammates pay by Payment Link (captured at once) or, on the older pay page, by Checkout (authorized, captured once everyone has paid). The booking is confirmed only when every share is paid in time.
 
 The API also covers status-checked refunds and the expiry of the `BOOKING_HOLD_MINUTES` hold.
 
@@ -121,10 +121,10 @@ After the transaction, it clears the cart and sends the WhatsApp confirmations.
 **SPLIT: starting.**
 `POST /api/orders` with `paymentMode: "SPLIT"` holds the slots for `BOOKING_HOLD_MINUTES` (30) at once and creates:
 
-- for the **organizer**: a manual-capture Razorpay order, paid in the app with Razorpay Checkout (authorized, captured when everyone has paid);
+- for the **organizer**: an **auto-capture** Razorpay order, paid in the app with Razorpay Checkout (captured by Razorpay as soon as the payment succeeds);
 - for each **teammate**: their own Razorpay Payment Link for exactly their share, expiring with the hold (captured by Razorpay when paid). It is sent to them by WhatsApp and email straight away (`split_invite`), and it is the only link in the message. The organizer gets a summary without a link. Razorpay's own SMS / email for the link stays off (`RAZORPAY_PAYMENT_LINK_NOTIFY=false`).
 
-Members pay in any order: nobody waits for the organizer. When the last payment arrives in time (the organizer's authorization, or a teammate's link), the organizer's share is captured and the booking is confirmed. A link paid after the deadline never counts: the order expires and everyone who paid is refunded. On cancel or expiry the unpaid links are cancelled, paid links are refunded, and the organizer's authorized share is captured and refunded (see "Releasing authorized payments"). If Razorpay cannot create a link, the answer is 502 and nothing is held.
+Members pay in any order: nobody waits for the organizer. When the last payment arrives in time (the organizer's, or a teammate's link), the booking is confirmed. A payment made after the deadline (a link, or the organizer's, judged by Razorpay's payment time; the share is marked `paidLate`) never counts: the order expires and everyone who paid is refunded. On cancel or expiry the unpaid links are cancelled and every captured payment (paid links, the organizer's share) is refunded. If Razorpay cannot create a link, the answer is 502 and nothing is held.
 The cart stays while the slots are held (its `expiresAt` is moved to `captureExpiresAt`). `GET /api/cart` then shows the order in `pendingOrder` (`orderId`, `paymentMode`, `status`, `amount`, `holdExpiresAt`, and for a split `split: { splitGroupId, splitLink, splitCount, paidCount, members[] }`), does not report the player's own hold as taken, and has `canCheckout: false` while a split is collecting. The cart is cleared when the booking is confirmed.
 WhatsApp and email go out only with `SPLIT_PAYMENT_DELIVERY=send` (the default). `log` is a dry run: nothing is sent and each message is only written to the log (`... NOT SENT (SPLIT_PAYMENT_DELIVERY=log)`).
 

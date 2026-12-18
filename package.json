@@ -37,7 +37,8 @@
     "coaching:jobs": "node scripts/coaching-jobs.js",
     "coaching:trial-jobs": "node scripts/coaching-jobs.js",
     "payments:jobs": "node scripts/payments-jobs.js",
-    "notifications:jobs": "node scripts/notification-jobs.js"
+    "notifications:jobs": "node scripts/notification-jobs.js",
+    "turf:jobs": "node scripts/turf-jobs.js"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.3",
@@ -65,5 +66,10 @@
     "prettier": "^3.10.1",
     "supertest": "^7.3.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "jwks-rsa": {
+      "jose": "^5.10.0"
+    }
   }
 }

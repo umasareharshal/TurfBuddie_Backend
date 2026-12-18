@@ -1,0 +1,2982 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Turf owner flow</title>
+    <meta
+      name="claude:search"
+      content="Technical explainer of the TurfBuddie turf owner (Partner App) flow: courts, opening hours, peak and off-peak pricing, slots with capacity and per-slot prices, cancelling a date, and customer slot bookings that are free or paid through Razorpay with webhook confirmation and automatic refunds. Sequence diagrams, a booking status machine, an edge-case matrix, a go-live checklist, an API usage guide and a copyable Postman collection."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #0b1726);
+        --ink: light-dark(#10223a, #e8f1fa);
+        --soft: light-dark(#4a5d75, #a9bccf);
+        --sky: light-dark(#4fb3e8, #123a5c);
+        --skyink: light-dark(#10223a, #e8f1fa);
+        --accent: #ff7a1a;
+        --line: light-dark(#d3e2ee, #24405c);
+        --panel: light-dark(#f2f8fc, #102238);
+        --note: light-dark(#e9f5fc, #14304b);
+        --head: light-dark(#10223a, #e8f1fa);
+        --headink: light-dark(#ffffff, #0b1726);
+        --card: light-dark(#ffffff, #102238);
+        --free: light-dark(#ffffff, #0f2a44);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-padding-top: 72px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 Inter,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: Outfit, Inter, sans-serif;
+        font-weight: 700;
+        line-height: 1.08;
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 52px);
+      }
+      h2 {
+        font-size: clamp(26px, 3.4vw, 36px);
+        margin-bottom: 10px;
+      }
+      h3 {
+        font-size: 19px;
+        margin-bottom: 6px;
+      }
+      p {
+        margin: 0 0 12px;
+        max-width: 70ch;
+      }
+      .band {
+        padding-block: clamp(28px, 4vw, 64px);
+        padding-left: max(5vw, 16px);
+        padding-right: max(5vw, 16px);
+      }
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+      }
+      .hero {
+        background: var(--sky);
+        color: var(--skyink);
+      }
+      .hero .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        gap: clamp(20px, 4vw, 56px);
+        align-items: center;
+      }
+      .lead {
+        font-size: 18px;
+        margin-top: 14px;
+      }
+      .figs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 24px;
+        margin-top: 26px;
+      }
+      .fig b {
+        display: block;
+        font:
+          700 clamp(28px, 3.4vw, 38px)/1 Outfit,
+          sans-serif;
+      }
+      .fig span {
+        font-size: 14px;
+      }
+      .pic {
+        background: var(--card);
+        color: var(--ink);
+        border-radius: 14px;
+        padding: clamp(10px, 2vw, 20px);
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      nav {
+        border-bottom: 1px solid var(--line);
+        background: var(--bg);
+      }
+      nav .scroll {
+        display: flex;
+        gap: 6px;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 10px max(5vw, 16px);
+      }
+      nav a {
+        flex: none;
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 15px;
+        padding: 10px 12px;
+        border-radius: 8px;
+      }
+      nav a:hover,
+      nav a:focus-visible {
+        background: var(--panel);
+        outline: none;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .roles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .role {
+        background: var(--panel);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .role h3 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .role .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--head);
+        flex: none;
+      }
+      .role.rz .dot {
+        background: var(--accent);
+      }
+      .role ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+        font-size: 15px;
+      }
+      .role .no {
+        margin-top: 10px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .alt {
+        background: var(--panel);
+      }
+      .alt .role {
+        background: var(--card);
+      }
+      .dia {
+        background: var(--card);
+        border-radius: 14px;
+        padding: clamp(8px, 1.6vw, 18px);
+        margin-top: 16px;
+      }
+      .dia svg {
+        min-width: 720px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 15px;
+        color: var(--soft);
+        margin-top: 10px;
+        max-width: 80ch;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .ans {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      .ans div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+        gap: 12px;
+        padding: 10px 14px;
+        background: var(--card);
+        border-radius: 10px;
+        font-size: 15px;
+      }
+      .ans b {
+        font-weight: 600;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 15px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+      }
+      td.g {
+        font-weight: 600;
+        color: var(--soft);
+      }
+      .tbl {
+        background: var(--card);
+        border-radius: 12px;
+        padding: 6px 8px;
+        margin-top: 16px;
+      }
+      .check {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 16px;
+      }
+      .check div {
+        border-top: 4px solid var(--accent);
+        background: var(--card);
+        border-radius: 4px 4px 12px 12px;
+        padding: 16px;
+      }
+      code {
+        font:
+          14px/1.4 ui-monospace,
+          Consolas,
+          monospace;
+        background: var(--note);
+        padding: 1px 5px;
+        border-radius: 5px;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        margin: 8px 0 0;
+        padding: 14px 16px;
+        background: var(--note);
+        border-radius: 10px;
+        overflow-x: auto;
+        max-height: 480px;
+      }
+      pre code {
+        padding: 0;
+        background: none;
+        white-space: pre;
+        overflow-wrap: normal;
+        font-size: 13px;
+      }
+      .k {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .tag.live {
+        background: var(--head);
+        color: var(--headink);
+      }
+      .tag.build {
+        border: 1.5px dashed var(--accent);
+        color: var(--ink);
+      }
+      .state {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px;
+        margin-top: 18px;
+      }
+      .state div {
+        background: var(--card);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .state h3 .tag {
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .gap {
+        border: 2px solid var(--accent);
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin-top: 16px;
+        background: var(--card);
+      }
+      .m {
+        display: inline-block;
+        min-width: 58px;
+        font:
+          600 13px/1.6 ui-monospace,
+          Consolas,
+          monospace;
+      }
+      .api td:nth-child(2) {
+        white-space: normal;
+      }
+      .copyrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-top: 12px;
+      }
+      button {
+        font:
+          600 15px Inter,
+          sans-serif;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 10px;
+        border: 0;
+        background: var(--head);
+        color: var(--headink);
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .msg {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      details {
+        margin-top: 12px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+      }
+      @media (max-width: 900px) {
+        .hero .wrap,
+        .two,
+        .state {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .check {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 560px) {
+        .ans div {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 600px) {
+        table {
+          font-size: 13px;
+        }
+        .stack thead {
+          display: none;
+        }
+        .stack tr {
+          display: grid;
+          padding-block: 10px;
+        }
+        .stack td {
+          display: flow-root;
+          border: 0;
+          padding: 3px 0;
+          padding-inline-start: 8em;
+          text-align: start;
+        }
+        .stack td::before {
+          content: attr(data-l);
+          float: inline-start;
+          width: 7.5em;
+          margin-inline-start: -8em;
+          white-space: normal;
+        }
+        .stack td:empty {
+          display: none;
+        }
+      }
+    </style>
+    <script>
+      new MutationObserver(() => {
+        for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+          let i = 0,
+            p = c;
+          while ((p = p.previousElementSibling)) i += p.colSpan;
+          c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || '';
+        }
+      }).observe(document, { childList: true, subtree: true });
+    </script>
+  </head>
+  <body>
+    <header class="band hero">
+      <div class="wrap">
+        <div>
+          <h1>Turf owner flow: slots, bookings and payments</h1>
+          <p class="lead">
+            Owners publish slots (court, days, time, capacity, price) in the Partner App. Customers
+            book a slot on a date; a paid slot is held while they pay. Razorpay's signed webhook, or
+            the server asking Razorpay, confirms it. Neither app ever decides that a payment worked
+            or what a slot costs.
+          </p>
+          <div class="figs">
+            <div class="fig">
+              <b>30 min</b><span>slot held while paying, freed at once on cancel</span>
+            </div>
+            <div class="fig">
+              <b>1</b
+              ><span
+                >lock per turf (<code>turfBookingLocks</code>) for every booking, slot edit and
+                cancelled date</span
+              >
+            </div>
+            <div class="fig">
+              <b>10 s</b
+              ><span>at most between checks with Razorpay while a payment is pending</span>
+            </div>
+            <div class="fig">
+              <b id="case-count">40+</b><span>edge cases in the test matrix</span>
+            </div>
+          </div>
+        </div>
+        <figure class="pic">
+          <svg
+            id="sheet"
+            viewBox="0 0 600 330"
+            role="img"
+            aria-label="Day sheet of a turf with two pitches from 5 PM to 11 PM: booked, held while paying, available with peak prices, a WhatsApp walk-in booking and a cancelled repair window"
+          ></svg>
+          <figcaption>
+            A Saturday as the server sees it. The held slot counts against capacity, but the Partner
+            App never lists it as a booking; customers see it as full.
+          </figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <nav aria-label="Sections">
+      <div class="scroll">
+        <a href="#today">Live vs to build</a><a href="#roles">Roles</a
+        ><a href="#setup">Slots and prices</a><a href="#main">Paid booking</a
+        ><a href="#plans">Free and advance</a><a href="#late">Late webhook</a
+        ><a href="#cancel">Checkout closed</a><a href="#refund">Refunds</a
+        ><a href="#block">Owner cancels a date</a><a href="#after">After booking</a
+        ><a href="#status">Statuses</a><a href="#cases">Edge cases</a><a href="#api">API guide</a
+        ><a href="#postman">Postman</a><a href="#live">Go-live</a>
+      </div>
+    </nav>
+
+    <section class="band" id="today">
+      <div class="wrap">
+        <h2>Slots, bookings and payments run today; a few owner tools are still to build</h2>
+        <p>
+          Every endpoint on this page is marked <span class="tag live">live</span> (in the backend,
+          with offline tests) or <span class="tag build">to build</span> (designed here, not
+          implemented yet).
+        </p>
+        <div class="state">
+          <div>
+            <h3>Live <span class="tag live">live</span></h3>
+            <ul>
+              <li>
+                Partner App: slots per court (<code>/api/partners/me/...</code>), edits under the
+                turf lock, cancel a date, day sheet with counts, completed / no-show, cancel one
+                booking
+              </li>
+              <li>
+                Customer: <code>GET /api/turfs/:id/availability</code>,
+                <code>POST /api/turfs/:id/bookings</code> (free: confirmed at once; paid: held 30
+                min, Razorpay auto-capture), cancel on Checkout close
+              </li>
+              <li>
+                Payments platform: signed webhook <code>/api/payments/webhooks/razorpay</code>,
+                status poll that asks Razorpay, automatic refunds with retries
+              </li>
+              <li>
+                Older cart / WhatsApp / v1 bookings and slot bookings share
+                <code>Turfs.timeSlots</code>, so neither double-books the other
+              </li>
+              <li>
+                Jobs: <code>turf:jobs</code> and <code>payments:jobs</code>; one state table both
+                apps render
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>To build <span class="tag build">to build</span></h3>
+            <ul>
+              <li>Advance payment plans (part online, the rest at the venue)</li>
+              <li>
+                Offline bookings from the Partner App (the WhatsApp owner bot does this today)
+              </li>
+              <li>Owner proposes a new time (<code>reschedule_proposed</code> is reserved)</li>
+              <li>
+                Settlements screen and payouts; date-specific price overrides; previewing a
+                cancelled date's bookings
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="roles">
+      <div class="wrap">
+        <h2>Each part has one job</h2>
+        <p>
+          The backend is the only source of truth for prices, availability and payment results. Both
+          apps show what it says.
+        </p>
+        <div class="roles">
+          <div class="role">
+            <h3><span class="dot"></span>Partner App</h3>
+            <ul>
+              <li>Slots per court: days, time, length, capacity, sports, formats</li>
+              <li>Price per slot (peak and off-peak are separate slots; 0 = free)</li>
+              <li>Retires a slot, cancels a slot date</li>
+              <li>Day sheet with counts, completed / no-show, cancels one booking</li>
+              <li>Refund and payout status per booking</li>
+            </ul>
+            <p class="no">Never decides a payment succeeded; it only shows what the server says.</p>
+          </div>
+          <div class="role">
+            <h3><span class="dot"></span>Customer App</h3>
+            <ul>
+              <li>
+                Slots per date: <code>available</code> / <code>full</code> / <code>blocked</code> /
+                <code>past</code>, <code>spotsLeft</code>
+              </li>
+              <li>Books, opens Razorpay Checkout</li>
+              <li>Calls cancel when Checkout closes unpaid</li>
+              <li>Polls the order until it is final</li>
+            </ul>
+            <p class="no">Sends a slot id and a date, never a price.</p>
+          </div>
+          <div class="role">
+            <h3><span class="dot"></span>Backend</h3>
+            <ul>
+              <li>Turf active, slot runs that date, date not cancelled, a place left</li>
+              <li>Price from the slot, plus the platform fee</li>
+              <li>Holds the slot, creates the order</li>
+              <li>Confirms only from Razorpay data, in one transaction</li>
+              <li>Refunds when a booking can't happen</li>
+              <li>WhatsApp (HelloTick) to customer, owner, team</li>
+            </ul>
+          </div>
+          <div class="role rz">
+            <h3><span class="dot"></span>Razorpay</h3>
+            <ul>
+              <li>Hosts Checkout, auto-captures</li>
+              <li>
+                Signed webhooks: <code>payment.authorized</code>, <code>payment.captured</code>,
+                <code>payment.failed</code>, <code>refund.processed</code>,
+                <code>refund.failed</code>
+              </li>
+              <li>Answers "what happened on this order?"</li>
+              <li>Runs refunds</li>
+            </ul>
+            <p class="no">Knows nothing about turfs or slots.</p>
+          </div>
+          <div class="role">
+            <h3><span class="dot"></span>Firestore + jobs</h3>
+            <ul>
+              <li><code>Turfs/{id}.bookingSlots</code>: the slots</li>
+              <li><code>turfBookings</code>: one per booking</li>
+              <li><code>turfBookingLocks/{turfId}</code>: the turf lock</li>
+              <li><code>payments</code>, <code>paymentEvents</code>, ledger</li>
+              <li>Jobs: <code>turf:jobs</code>, <code>payments:jobs</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="setup">
+      <div class="wrap">
+        <div class="two">
+          <div>
+            <h2>The owner publishes slots</h2>
+            <p>
+              A <b>slot</b> is a court, the days it runs, a start time, a length (60 min by
+              default), a capacity and a price. On one date it takes up to
+              <code>capacity</code> bookings: 1 for one pitch, more when the same slot is sold on
+              identical pitches.
+            </p>
+            <div class="tbl scroll">
+              <table class="stack">
+                <thead>
+                  <tr>
+                    <th>Slot</th>
+                    <th>Example</th>
+                  </tr>
+                </thead>
+                <tbody id="t-price"></tbody>
+              </table>
+            </div>
+            <p style="margin-top: 14px">
+              Two active slots of the same court that overlap are refused with 409, naming the other
+              slot. Lowering capacity below the bookings already taken on a date is refused with
+              409. A booking copies its court, time and price, so editing or retiring a slot never
+              changes a booking already made. <span class="tag live">live</span>
+            </p>
+          </div>
+          <figure>
+            <div class="dia scroll">
+              <svg
+                id="d-setup"
+                role="img"
+                aria-label="Sequence: the owner creates a slot; inside the turf lock the backend checks it does not overlap another slot of the same court and saves it; the customer app reads availability with the new slot"
+              ></svg>
+            </div>
+            <figcaption>
+              Slot changes take the same lock as bookings (<code>turfBookingLocks/{turfId}</code>,
+              read first and written last in one Firestore transaction), so an edit can never race a
+              booking in progress.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="main">
+      <div class="wrap">
+        <h2>Paid booking: the customer pays, the webhook confirms it</h2>
+        <figure>
+          <div class="dia scroll">
+            <svg
+              id="d-main"
+              role="img"
+              aria-label="Sequence: the customer reads availability and books a slot; the backend checks and holds a place under the turf lock and creates a Razorpay order; the customer pays in Checkout; Razorpay's signed webhook confirms the booking in one transaction; WhatsApp to customer and owner; the app polls and shows Booked"
+            ></svg>
+          </div>
+          <figcaption>
+            The webhook and the status read run the same idempotent confirm step, so whichever comes
+            first confirms the booking and the other changes nothing. The owner hears about a
+            booking only once it is paid. <span class="tag live">live</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" id="plans">
+      <div class="wrap">
+        <h2>Free or paid: one booking API</h2>
+        <p>
+          A slot with price 0 is free. The customer app always calls the same
+          <code>POST /api/turfs/:turfId/bookings</code> and reads what comes back. Free and full
+          payment are <span class="tag live">live</span>; advance payment is
+          <span class="tag build">to build</span>.
+        </p>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Plan</th>
+                <th>Charged online</th>
+                <th>Booking after create</th>
+                <th>Checkout</th>
+                <th>Owner sees</th>
+              </tr>
+            </thead>
+            <tbody id="t-plans"></tbody>
+          </table>
+        </div>
+        <div class="two" style="margin-top: 20px">
+          <div>
+            <p>The app needs one check for all three:</p>
+            <pre><code>const { booking, payment } = res.data;
+if (!payment) showBooked(booking);           // free: confirmed already
+else openRazorpayCheckout(payment.checkout); // paid: pay, then poll
+                                             //   GET /api/payments/{payment.paymentId}</code></pre>
+            <p style="margin-top: 12px">
+              A free booking runs every check a paid one does (turf active, slot runs that date,
+              date not cancelled, a place left, not already booked by this customer) and is
+              confirmed in the same transaction. There is no per-customer limit on free slots yet.
+            </p>
+          </div>
+          <figure>
+            <div class="dia scroll">
+              <svg
+                id="d-free"
+                role="img"
+                aria-label="Sequence: the customer app books a free slot, the backend checks and confirms in one transaction, sends WhatsApp and returns the confirmed order with no checkout"
+              ></svg>
+            </div>
+            <figcaption>
+              A free booking never touches Razorpay or the payments collection; the owner sees it at
+              once. <span class="tag live">live</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="late">
+      <div class="wrap">
+        <div class="two">
+          <div>
+            <h2>Webhook late or lost: the status read asks Razorpay</h2>
+            <p>
+              While the payment is still <code>created</code>,
+              <code>GET /api/payments/:paymentId</code> asks Razorpay directly, at most once every
+              10 seconds per payment however many phones poll. If Razorpay can't be reached, the
+              read returns the stored status and the next poll tries again.
+            </p>
+            <p>
+              <code>npm run payments:jobs</code> (every 5 minutes) is the safety net for a customer
+              who closes the app: it asks Razorpay about every unpaid payment, then confirms,
+              refunds or expires it. <span class="tag live">live</span>
+            </p>
+          </div>
+          <figure>
+            <div class="dia scroll">
+              <svg
+                id="d-late"
+                role="img"
+                aria-label="Sequence: the app polls, the backend asks Razorpay, finds the capture and confirms; the late webhook later changes nothing"
+              ></svg>
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="cancel">
+      <div class="wrap">
+        <div class="two">
+          <figure>
+            <div class="dia scroll">
+              <svg
+                id="d-cancel"
+                role="img"
+                aria-label="Sequence: Checkout is closed, the app calls cancel, the backend asks Razorpay; nothing was paid, so the order is cancelled and the slot freed at once"
+              ></svg>
+            </div>
+          </figure>
+          <div>
+            <h2>Checkout closed: the slot is freed at once</h2>
+            <p>
+              Razorpay sends nothing when Checkout is closed, so the app reports it with
+              <code>POST /api/turf-bookings/:bookingId/cancel</code>. Closing Checkout doesn't prove
+              nothing was paid (UPI can still complete), so the server asks Razorpay first.
+              <span class="tag live">live</span>
+            </p>
+            <div class="ans">
+              <div>
+                <b>Nothing paid</b
+                ><span>Order <code>cancelled</code>, hold removed, slot free for others now</span>
+              </div>
+              <div>
+                <b>Money captured</b
+                ><span>Not cancelled: the booking is <code>confirmed</code> instead</span>
+              </div>
+              <div>
+                <b>Paid after the cancel</b
+                ><span>Refunded in full, the customer is told; the slot is not taken back</span>
+              </div>
+              <div><b>Still authorizing</b><span>409: keep polling the payment</span></div>
+              <div>
+                <b>Razorpay unreachable</b
+                ><span>502, nothing cancelled; the hold ends at its deadline</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="refund">
+      <div class="wrap">
+        <h2>Paid but the booking can't happen: refunded automatically</h2>
+        <figure>
+          <div class="dia scroll">
+            <svg
+              id="d-refund"
+              role="img"
+              aria-label="Sequence: a capture cannot become a booking; the backend closes the order with a pending refund, claims the refund, checks Razorpay for an existing refund, requests it, tells the customer why; refund.processed marks it processed"
+            ></svg>
+          </div>
+          <figcaption>
+            The refund is claimed in the database before Razorpay is called, and Razorpay's existing
+            refunds are checked first, so a crash or a second server never refunds twice. A refused
+            refund is retried by the payments job (1 min, 5 min, 15 min, 1 h, 3 h, 6 h, 12 h), then
+            marked failed for an admin. <code>processed</code> is set only by Razorpay's
+            <code>refund.processed</code> webhook or a status check, never because the request was
+            accepted.
+          </figcaption>
+        </figure>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Why the payment is refunded</th>
+                <th>Amount</th>
+                <th>What the customer is told</th>
+              </tr>
+            </thead>
+            <tbody id="t-reasons"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="block">
+      <div class="wrap">
+        <h2>The owner cancels a slot date</h2>
+        <figure>
+          <div class="dia scroll">
+            <svg
+              id="d-block"
+              role="img"
+              aria-label="Sequence: the owner cancels a slot date; the backend closes the date under the turf lock, then cancels each booking in its own transaction, refunds paid ones in full, closes unpaid holds and tells each customer on WhatsApp"
+            ></svg>
+          </div>
+          <figcaption>
+            The date is closed first (added to the slot's <code>cancelledDates</code>), so no new
+            booking or hold can start. Each booking is then cancelled in its own transaction: a
+            payment completing at that moment is seen and refunded, never overwritten.
+            <span class="tag live">live</span> (a preview of the affected bookings is
+            <span class="tag build">to build</span>)
+          </figcaption>
+        </figure>
+        <div class="ans">
+          <div>
+            <b>Confirmed, fully paid</b
+            ><span>Cancelled, 100% refunded, WhatsApp with the owner's reason</span>
+          </div>
+          <div>
+            <b>Held, still paying</b
+            ><span>Hold cancelled; a payment that completes afterwards is refunded</span>
+          </div>
+          <div>
+            <b>WhatsApp / walk-in booking</b
+            ><span>Not touched (it is in <code>Turfs.timeSlots</code>); the owner calls them</span>
+          </div>
+          <div><b>Free booking</b><span>Cancelled with WhatsApp; nothing to refund</span></div>
+          <div>
+            <b>Reopen</b
+            ><span
+              ><code>DELETE …/cancel-date/:date</code> opens it again; cancelled bookings stay
+              cancelled</span
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="after">
+      <div class="wrap">
+        <h2>After booking: owner and customer actions</h2>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Who, when</th>
+                <th>Result</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="t-after"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="status">
+      <div class="wrap">
+        <h2>What each app shows for each status</h2>
+        <div class="two">
+          <figure>
+            <div class="dia">
+              <svg
+                viewBox="0 0 640 400"
+                role="img"
+                aria-label="Booking status machine: awaiting payment goes to confirmed, expired or cancelled; confirmed goes to completed, no show or cancelled, and to reschedule proposed once that is built; older WhatsApp bookings go to completed or cancelled"
+              >
+                <defs>
+                  <marker
+                    id="as"
+                    viewBox="0 0 10 10"
+                    refX="9"
+                    refY="5"
+                    markerWidth="7"
+                    markerHeight="7"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M0 0L10 5L0 10z" fill="currentColor" />
+                  </marker>
+                </defs>
+                <g
+                  font-family="Inter,sans-serif"
+                  font-size="13"
+                  fill="currentColor"
+                  stroke-width="1.5"
+                >
+                  <rect x="14" y="160" width="150" height="44" rx="22" fill="var(--head)" />
+                  <text x="89" y="181" text-anchor="middle" fill="var(--headink)" font-weight="600">
+                    held
+                  </text>
+                  <text x="89" y="196" text-anchor="middle" fill="var(--headink)" font-size="11">
+                    awaiting_payment
+                  </text>
+                  <rect
+                    x="262"
+                    y="160"
+                    width="124"
+                    height="44"
+                    rx="22"
+                    fill="none"
+                    stroke="#ff7a1a"
+                    stroke-width="2.5"
+                  />
+                  <text x="324" y="187" text-anchor="middle" font-weight="600">confirmed</text>
+                  <rect
+                    x="262"
+                    y="40"
+                    width="124"
+                    height="44"
+                    rx="22"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-dasharray="5 4"
+                  />
+                  <text x="324" y="67" text-anchor="middle" font-weight="600">expired</text>
+                  <rect
+                    x="262"
+                    y="320"
+                    width="124"
+                    height="44"
+                    rx="22"
+                    fill="none"
+                    stroke="currentColor"
+                  />
+                  <text x="324" y="347" text-anchor="middle" font-weight="600">cancelled</text>
+                  <rect
+                    x="488"
+                    y="40"
+                    width="140"
+                    height="44"
+                    rx="22"
+                    fill="none"
+                    stroke="currentColor"
+                  />
+                  <text x="558" y="61" text-anchor="middle" font-weight="600">reschedule</text>
+                  <text x="558" y="76" text-anchor="middle" font-size="11">
+                    proposed (to build)
+                  </text>
+                  <rect
+                    x="488"
+                    y="160"
+                    width="140"
+                    height="44"
+                    rx="22"
+                    fill="none"
+                    stroke="currentColor"
+                  />
+                  <text x="558" y="187" text-anchor="middle" font-weight="600">completed</text>
+                  <rect
+                    x="488"
+                    y="240"
+                    width="140"
+                    height="44"
+                    rx="22"
+                    fill="none"
+                    stroke="currentColor"
+                  />
+                  <text x="558" y="267" text-anchor="middle" font-weight="600">no_show</text>
+                  <rect
+                    x="14"
+                    y="320"
+                    width="150"
+                    height="44"
+                    rx="22"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <text x="89" y="341" text-anchor="middle" font-weight="600">booked_offline</text>
+                  <text x="89" y="356" text-anchor="middle" font-size="11">WhatsApp bot</text>
+                  <path
+                    d="M164 182 L258 182"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                  <text x="178" y="174">paid · free</text>
+                  <path
+                    d="M110 160 C130 100 200 62 258 62"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                  <text x="78" y="104">hold ran out</text>
+                  <path
+                    d="M120 204 C150 290 210 342 258 342"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                  <text x="132" y="262">Checkout closed</text>
+                  <path
+                    d="M324 204 L324 316"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                  <text x="332" y="248">owner, block,</text>
+                  <text x="332" y="264">customer before</text>
+                  <text x="332" y="280">cut-off, admin</text>
+                  <path
+                    d="M386 170 C430 120 450 80 484 66"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                  <text x="400" y="118">owner</text>
+                  <text x="400" y="132">proposes</text>
+                  <path
+                    d="M520 84 C520 120 440 140 390 168"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-dasharray="4 4"
+                    marker-end="url(#as)"
+                  />
+                  <text x="470" y="128">accepted</text>
+                  <path
+                    d="M386 182 L484 182"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                  <text x="404" y="176">slot ended</text>
+                  <path
+                    d="M386 194 C420 220 450 258 484 262"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                  <text x="400" y="244">owner marks</text>
+                  <path
+                    d="M628 62 C650 230 560 360 390 344"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-dasharray="4 4"
+                    marker-end="url(#as)"
+                  />
+                  <text x="512" y="332">declined</text>
+                  <path
+                    d="M324 84 L324 156"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-dasharray="4 4"
+                    marker-end="url(#as)"
+                  />
+                  <text x="332" y="126">paid late,</text>
+                  <text x="332" y="141">slot still free</text>
+                  <path
+                    d="M164 342 L258 342"
+                    fill="none"
+                    stroke="currentColor"
+                    marker-end="url(#as)"
+                  />
+                </g>
+              </svg>
+            </div>
+            <figcaption>
+              Booking status (<code>turfBookings.status</code>). The Partner App never sees
+              <code>awaiting_payment</code> or <code>expired</code> bookings, nor a cancelled one
+              that was never confirmed. A payment after expiry confirms the booking only if the slot
+              still has a place; otherwise it is refunded. <code>booked_offline</code> entries live
+              in the older <code>Turfs.timeSlots</code> and take places like any booking.
+            </figcaption>
+          </figure>
+          <div>
+            <div class="tbl scroll">
+              <table class="stack">
+                <thead>
+                  <tr>
+                    <th>Payment <code>status</code> (poll)</th>
+                    <th>Customer App</th>
+                    <th>Partner App</th>
+                  </tr>
+                </thead>
+                <tbody id="t-pay"></tbody>
+              </table>
+            </div>
+            <div class="tbl scroll">
+              <table class="stack">
+                <thead>
+                  <tr>
+                    <th>Refund status</th>
+                    <th>Customer App</th>
+                    <th>Partner App</th>
+                  </tr>
+                </thead>
+                <tbody id="t-ref"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="cases">
+      <div class="wrap">
+        <h2><span id="case-count-2">All</span> edge cases and the expected result</h2>
+        <p>
+          Live cases marked ✓ are in <code>tests/turf-bookings.test.js</code> (in-memory Firestore,
+          a fake Razorpay behind the real gateway code); the payments platform's own cases
+          (signatures, duplicate events, refund retries) are in
+          <code>tests/payment-platform.test.js</code>. Each to-build case is the acceptance test for
+          that endpoint.
+        </p>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>Case</th>
+                <th>Result</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="t-cases"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="api">
+      <div class="wrap">
+        <h2>API guide: when to call what</h2>
+        <p>
+          Base URL <code>https://&lt;api&gt;/api</code>. Partner endpoints need a Firebase ID token
+          whose user has <code>role: owner</code> and owns the turf (<code>Turfs.ownerId</code>;
+          admins pass for every turf); another owner's turf answers 404. Every
+          <code>/api/partners/me/…</code> path also answers at <code>/api/owners/me/…</code>, the
+          path in the first design. Answers are <code>{ success: true, data }</code>; errors
+          <code>{ success: false, error: { code, message } }</code>.
+        </p>
+        <h3 style="margin-top: 22px">The lifecycle in order</h3>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Moment</th>
+                <th>App</th>
+                <th>Call</th>
+              </tr>
+            </thead>
+            <tbody id="t-when"></tbody>
+          </table>
+        </div>
+        <h3 style="margin-top: 28px">Every endpoint</h3>
+        <div class="tbl scroll">
+          <table class="stack api">
+            <thead>
+              <tr>
+                <th>Endpoint</th>
+                <th>When to call it</th>
+                <th>Who</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="t-api"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="postman">
+      <div class="wrap">
+        <h2>Postman collection</h2>
+        <p>
+          Postman v2.1, generated from the endpoint list above: Partner App, Customer, Razorpay and
+          Planned folders. Use the DEV environment (<code>ownerToken</code>, <code>idToken</code>,
+          <code>turfId</code>) and set the collection variable <code>date</code>; Create slot and
+          Book a slot save <code>slotId</code>, <code>bookingId</code> and
+          <code>paymentId</code> for the next requests. The same file is in the repo at
+          <code>postman/TurfBuddie-Partner.postman_collection.json</code>.
+        </p>
+        <div class="copyrow">
+          <button type="button" id="copy-pm">Copy collection JSON</button
+          ><span class="msg" id="copy-msg" role="status"></span>
+        </div>
+        <details>
+          <summary>Show the JSON</summary>
+          <pre><code id="pm-json"></code></pre>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" id="live">
+      <div class="wrap">
+        <h2>Before go-live</h2>
+        <div class="check">
+          <div>
+            <h3>Razorpay webhook</h3>
+            <p>
+              <code>https://&lt;domain&gt;/api/payments/webhooks/razorpay</code>, secret
+              <code>RAZORPAY_WEBHOOK_SECRET</code>, events <code>payment.authorized</code>,
+              <code>payment.captured</code>, <code>payment.failed</code>,
+              <code>refund.processed</code>, <code>refund.failed</code>. Live keys, account
+              activated for UPI and instant refunds.
+            </p>
+          </div>
+          <div>
+            <h3>Schedule the jobs</h3>
+            <p>
+              <code>npm run turf:jobs</code> and <code>npm run payments:jobs</code> every 5 minutes.
+              Without them nothing is double-booked (holds stop counting at their expiry), but
+              expired holds keep their status until read and a refused refund is not retried. The
+              older Orders API sweeps itself inside the server
+              (<code>ORDER_SWEEP_INTERVAL_SECONDS</code>).
+            </p>
+          </div>
+          <div>
+            <h3>WhatsApp templates</h3>
+            <p>
+              Approve HelloTick templates and list them in
+              <code>HELLOTICK_TURF_BOOKING_TEMPLATES</code>:
+              <code>turf_booking_confirmed_customer</code>, <code>_owner</code>, <code>_team</code>,
+              <code>turf_booking_cancelled</code>. Without them, messages only reach people who
+              wrote to TurfBuddie in the last 24 h. Owner numbers come from
+              <code>owners/{uid}.mobile</code>.
+            </p>
+          </div>
+          <div>
+            <h3>Partner App screens</h3>
+            <p>
+              Turf switcher, slots per court (create, edit, retire), cancel a date with a reason,
+              day sheet with the summary counts, booking detail (completed / no-show, cancel). Show
+              <code>state</code> badges as sent.
+            </p>
+          </div>
+          <div>
+            <h3>Customer App screens</h3>
+            <p>
+              Slot grid from <code>availability</code> (price, <code>spotsLeft</code>, blocked,
+              full), Book with an <code>Idempotency-Key</code>, Checkout with
+              <code>ondismiss</code> → cancel, polling the payment until final, My bookings with
+              refund status and cancel before the cut-off.
+            </p>
+          </div>
+          <div>
+            <h3>Data and access</h3>
+            <p>
+              Every turf needs <code>ownerId</code> set to its owner; backfill owner claims (<code
+                >npm run auth:backfill-owner-claims</code
+              >). Firestore rules deny client writes to <code>Turfs</code>,
+              <code>turfBookings</code>, <code>turfBookingLocks</code> and <code>payments</code>.
+              Set the <code>TURF_BOOKING_*</code> settings.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      {
+        const API = /*API*/ [
+          {
+            g: 'Partner App',
+            n: 'My turfs',
+            m: 'GET',
+            p: '/partners/me/turfs',
+            a: 'owner',
+            s: 'live',
+            w: "Partner App start: the turf switcher with slot counts and today's bookings. Admins get every turf.",
+            r: '{ turfs: [{ id, name, active, slots: { active, total }, today: { date, bookings } }] }',
+          },
+          {
+            g: 'Partner App',
+            n: 'List slots',
+            m: 'GET',
+            p: '/partners/me/turfs/{{turfId}}/slots',
+            a: 'owner',
+            s: 'live',
+            w: 'Slots screen: every slot (active and retired) with its cancelled dates ahead.',
+            r: '{ turf, slots: [{ id, court, days, start, end, capacity, price, active, cancelledDates }] }',
+          },
+          {
+            g: 'Partner App',
+            n: 'Create slot',
+            m: 'POST',
+            p: '/partners/me/turfs/{{turfId}}/slots',
+            a: 'owner',
+            s: 'live',
+            w: 'Owner adds a slot: court, days (or "daily"), start, length, capacity, price (0 = free). Peak and off-peak prices are separate slots. 409 if it overlaps an active slot of the same court.',
+            b: {
+              court: 'Pitch A',
+              sports: ['Football'],
+              formats: ['5v5'],
+              days: 'daily',
+              start: '18:00',
+              durationMinutes: 60,
+              capacity: 1,
+              price: 1200,
+              validFrom: null,
+              validUntil: null,
+              note: 'Floodlit',
+            },
+            r: '201 { slot, slots }',
+            save: { slotId: 'data.slot.id' },
+          },
+          {
+            g: 'Partner App',
+            n: 'Update slot',
+            m: 'PATCH',
+            p: '/partners/me/turfs/{{turfId}}/slots/{{slotId}}',
+            a: 'owner',
+            s: 'live',
+            w: 'Change price, time, days or capacity. New bookings only; booked ones keep their terms. 409 if capacity would go below the bookings already taken on a date, or the slot would overlap another on the same court.',
+            b: { price: 1400, capacity: 2 },
+            r: '{ slot }',
+          },
+          {
+            g: 'Partner App',
+            n: 'Retire slot',
+            m: 'PATCH',
+            p: '/partners/me/turfs/{{turfId}}/slots/{{slotId}}',
+            a: 'owner',
+            s: 'live',
+            w: 'No new bookings on it (active: false). Booked dates still happen: cancel them with Cancel a date. active: true brings it back.',
+            b: { active: false },
+            r: '{ slot }',
+          },
+          {
+            g: 'Partner App',
+            n: 'Cancel a date',
+            m: 'POST',
+            p: '/partners/me/turfs/{{turfId}}/slots/{{slotId}}/cancel-date',
+            a: 'owner',
+            s: 'live',
+            w: "The turf can't host this slot that day. The date is closed first (no new bookings), then every booking on it is cancelled: paid ones refunded in full, unpaid holds closed, each customer told on WhatsApp.",
+            b: { date: '{{date}}', reason: 'Floodlight repair' },
+            r: '{ slot, date, cancelledBookings: [{ id, was, refund: { status, amount } }] }',
+          },
+          {
+            g: 'Partner App',
+            n: 'Reopen a date',
+            m: 'DELETE',
+            p: '/partners/me/turfs/{{turfId}}/slots/{{slotId}}/cancel-date/{{date}}',
+            a: 'owner',
+            s: 'live',
+            w: 'Opens a cancelled date again. Bookings cancelled by it stay cancelled.',
+            r: '{ slot }',
+          },
+          {
+            g: 'Partner App',
+            n: 'Bookings of a date',
+            m: 'GET',
+            p: '/partners/me/turfs/{{turfId}}/bookings?date={{date}}',
+            a: 'owner',
+            s: 'live',
+            w: 'The day sheet with dashboard counts. Never lists unpaid holds, expired ones, or holds whose late payment was refunded.',
+            r: '{ turf, range, summary: { total, upcoming, confirmed, completed, noShow, cancelled, free, refundsInProgress, refundsNeedingAttention, collectedOnline, ownerShare, payoutPending }, bookings: [{ id, court, time, customer, amount, ownerShare, payoutStatus, refund, state }] }',
+          },
+          {
+            g: 'Partner App',
+            n: 'Bookings of a range',
+            m: 'GET',
+            p: '/partners/me/turfs/{{turfId}}/bookings?from={{date}}&to={{date}}&status=confirmed',
+            a: 'owner',
+            s: 'live',
+            w: 'Reports: a date range, optionally one status (confirmed, completed, no_show, cancelled).',
+            r: 'same as Bookings of a date',
+          },
+          {
+            g: 'Partner App',
+            n: 'Mark outcome',
+            m: 'POST',
+            p: '/partners/me/bookings/{{bookingId}}/outcome',
+            a: 'owner',
+            s: 'live',
+            w: 'After the slot has started: completed or no_show (no refund). 409 before the start. Unmarked bookings are completed TURF_BOOKING_AUTO_COMPLETE_HOURS after the end.',
+            b: { outcome: 'completed' },
+            r: '{ booking }',
+          },
+          {
+            g: 'Partner App',
+            n: 'Cancel a booking',
+            m: 'POST',
+            p: '/partners/me/bookings/{{bookingId}}/cancel',
+            a: 'owner',
+            s: 'live',
+            w: "The turf can't host one confirmed booking that has not started. Whatever was paid online is refunded in full; the customer gets WhatsApp with the reason.",
+            b: { reason: 'Pitch waterlogged' },
+            r: '{ booking }',
+          },
+          {
+            g: 'Customer',
+            n: 'Availability of a date',
+            m: 'GET',
+            p: '/turfs/{{turfId}}/availability?date={{date}}',
+            a: 'none',
+            s: 'live',
+            w: 'Slot picker: every slot that day with price, amount (with platform fee), status available | full | blocked | past, and spotsLeft. Counts holds still running and older cart / WhatsApp bookings.',
+            r: '{ turf, date, day, slots: [{ slotId, court, start, end, price, platformFee, amount, capacity, booked, spotsLeft, status }] }',
+          },
+          {
+            g: 'Customer',
+            n: 'Book a slot',
+            m: 'POST',
+            p: '/turfs/{{turfId}}/bookings',
+            a: 'user',
+            s: 'live',
+            w: "Book button. Free slot: 201, confirmed, payment null. Paid: 201, awaiting_payment, held BOOKING_HOLD_MINUTES; open Razorpay Checkout with payment.checkout. The same Idempotency-Key (or the customer's own hold on that slot date) returns the same booking and order with 200.",
+            h: { 'Idempotency-Key': '{{$guid}}' },
+            b: { slotId: '{{slotId}}', date: '{{date}}', sport: 'Football', format: '5v5' },
+            r: '201 { booking, payment: { paymentId, orderId, amount (paise), currency, keyId, holdExpiresAt, checkout } | null }',
+            save: { bookingId: 'data.booking.id', paymentId: 'data.payment.paymentId' },
+          },
+          {
+            g: 'Customer',
+            n: 'Payment status (poll)',
+            m: 'GET',
+            p: '/payments/{{paymentId}}',
+            a: 'user',
+            s: 'live',
+            w: 'After Checkout closes, every 2-3 s until payment.status is final. While pending it asks Razorpay itself (at most every 10 s per payment), so a lost webhook still confirms.',
+            r: '{ payment: { status: created | fulfilled | rejected | expired | refunded }, result: { turfBookingId, status } }',
+          },
+          {
+            g: 'Customer',
+            n: 'Cancel booking',
+            m: 'POST',
+            p: '/turf-bookings/{{bookingId}}/cancel',
+            a: 'user',
+            s: 'live',
+            w: 'Checkout dismissed or failed (unpaid: Razorpay is asked first; paid after all -> confirmed; still authorizing -> 409, keep polling), or a confirmed booking before the cut-off (TURF_BOOKING_CANCEL_REFUND_PERCENT refunded).',
+            r: '{ booking }',
+          },
+          {
+            g: 'Customer',
+            n: 'My bookings',
+            m: 'GET',
+            p: '/turf-bookings/mine',
+            a: 'user',
+            s: 'live',
+            w: 'My bookings screen, latest first, with the badge to show (state).',
+            r: '{ bookings: [{ id, turf, court, start, status, amount, canCancel, cancelPolicy, refund, state }] }',
+          },
+          {
+            g: 'Customer',
+            n: 'One booking',
+            m: 'GET',
+            p: '/turf-bookings/{{bookingId}}',
+            a: 'user',
+            s: 'live',
+            w: 'Booking detail.',
+            r: '{ booking }',
+          },
+          {
+            g: 'Customer',
+            n: 'State table',
+            m: 'GET',
+            p: '/turf-bookings/states',
+            a: 'none',
+            s: 'live',
+            w: 'The badge (label, tone, hint) each app shows per booking, payment and refund status; partner.visible false = never shown to the owner.',
+            r: '{ booking, payment, refund }',
+          },
+          {
+            g: 'Razorpay',
+            n: 'Payment webhook',
+            m: 'POST',
+            p: '/payments/webhooks/razorpay',
+            a: 'signature',
+            s: 'live',
+            w: 'Razorpay calls it, signed with RAZORPAY_WEBHOOK_SECRET over the raw body (x-razorpay-signature). Events: payment.authorized, payment.captured, payment.failed, refund.processed, refund.failed. A wrong signature is refused; a repeated event changes nothing.',
+            b: {
+              event: 'payment.captured',
+              payload: {
+                payment: {
+                  entity: {
+                    id: 'pay_TEST',
+                    order_id: 'order_TEST',
+                    amount: 121800,
+                    currency: 'INR',
+                    status: 'captured',
+                  },
+                },
+              },
+            },
+            r: '{ status }',
+          },
+          {
+            g: 'Planned',
+            n: 'Add an offline booking',
+            m: 'POST',
+            p: '/partners/me/turfs/{{turfId}}/offline-bookings',
+            a: 'owner',
+            s: 'build',
+            w: "Walk-in or phone booking paid at the venue. Today: the WhatsApp owner bot's block / book commands, which the slot bookings already count.",
+            b: {
+              slotId: '{{slotId}}',
+              date: '{{date}}',
+              customerName: 'Walk-in team',
+              phone: '9800000000',
+              amountCollected: 1200,
+            },
+            r: '{ booking }',
+          },
+          {
+            g: 'Planned',
+            n: 'Propose a new time',
+            m: 'POST',
+            p: '/partners/me/bookings/{{bookingId}}/reschedule',
+            a: 'owner',
+            s: 'build',
+            w: 'Offer another slot date (status reschedule_proposed); the customer accepts or declines (full refund).',
+            b: { slotId: '{{slotId}}', date: '{{date}}', message: 'Rain forecast' },
+            r: '{ booking }',
+          },
+          {
+            g: 'Planned',
+            n: 'Settlements',
+            m: 'GET',
+            p: '/partners/me/settlements?from={{date}}&to={{date}}',
+            a: 'owner',
+            s: 'build',
+            w: 'Per booking: paid online, platform fee, commission, refunds, net to the owner, payout status (from the payments ledger).',
+            r: '{ totals, rows }',
+          },
+        ];
+        const esc = (s) =>
+          String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        const tag = (s) =>
+          s === 'live'
+            ? '<span class="tag live">live</span>'
+            : '<span class="tag build">to build</span>';
+        const LANES = {
+          partner: 'Partner App',
+          app: 'Customer App',
+          be: 'Backend',
+          rz: 'Razorpay',
+          db: 'Firestore',
+        };
+
+        function seq(id, lanes, steps, W) {
+          const svg = document.getElementById(id);
+          const m = 110,
+            gap = (W - 2 * m) / (lanes.length - 1),
+            X = {};
+          lanes.forEach((k, i) => (X[k] = m + i * gap));
+          let y = 78,
+            body = '';
+          for (const s of steps) {
+            if (s.n) {
+              const ks = [].concat(s.n),
+                pad = ks.length > 1 ? 62 : 100,
+                x1 = Math.min(...ks.map((k) => X[k])) - pad,
+                x2 = Math.max(...ks.map((k) => X[k])) + pad;
+              const h = s.l.length * 18 + 14;
+              body += `<rect x="${x1}" y="${y}" width="${x2 - x1}" height="${h}" rx="8" fill="var(--note)" stroke="${s.hot ? '#ff7a1a' : 'var(--line)'}"/>`;
+              s.l.forEach(
+                (t, i) =>
+                  (body += `<text x="${x1 + 12}" y="${y + 21 + i * 18}" font-size="12.5">${esc(t)}</text>`),
+              );
+              y += h + 16;
+            } else {
+              y += 22;
+              const x1 = X[s.f],
+                x2 = X[s.t],
+                dir = x2 > x1 ? 1 : -1,
+                c = s.hot ? '#ff7a1a' : 'currentColor';
+              body += `<line x1="${x1}" y1="${y}" x2="${x2 - dir * 2}" y2="${y}" stroke="${c}" stroke-width="${s.hot ? 2.5 : 1.5}" ${s.d ? 'stroke-dasharray="6 4"' : ''} marker-end="url(#${id}-${s.hot ? 'h' : 'a'})"/>`;
+              body += `<text x="${(x1 + x2) / 2}" y="${y - 7}" text-anchor="middle" font-size="12.5" ${s.hot ? 'fill="#ff7a1a" font-weight="600"' : ''}>${esc(s.l)}</text>`;
+              y += 16;
+            }
+          }
+          const H = y + 12;
+          let head = '';
+          lanes.forEach((k) => {
+            const x = X[k],
+              rz = k === 'rz';
+            head += `<line x1="${x}" y1="56" x2="${x}" y2="${H - 6}" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5"/>`;
+            head += `<rect x="${x - 62}" y="16" width="124" height="40" rx="9" fill="${rz ? '#ff7a1a' : 'var(--head)'}"/>`;
+            head += `<text x="${x}" y="41" text-anchor="middle" font-weight="600" font-size="14" fill="${rz ? '#10223a' : 'var(--headink)'}">${LANES[k]}</text>`;
+          });
+          const mk = (n, c) =>
+            `<marker id="${id}-${n}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+          svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+          svg.innerHTML = `<defs>${mk('a', 'currentColor')}${mk('h', '#ff7a1a')}</defs><g font-family="Inter,sans-serif" fill="currentColor">${head}${body}</g>`;
+        }
+
+        /* Hero: the owner's day sheet */
+        function sheet() {
+          const svg = document.getElementById('sheet');
+          const hours = ['5 PM', '6 PM', '7 PM', '8 PM', '9 PM', '10 PM'],
+            x0 = 86,
+            w = 84,
+            rows = [
+              { n: 'Pitch A', y: 58 },
+              { n: 'Pitch B', y: 178 },
+            ],
+            h = 104;
+          const cells = [
+            [0, 0, 'free', '₹1,300'],
+            [0, 1, 'booked', 'Rahul · 5v5'],
+            [0, 2, 'booked', 'Rahul · 5v5'],
+            [0, 3, 'held', 'paying', '12 min left'],
+            [0, 4, 'free', '₹1,400'],
+            [0, 5, 'free', '₹1,400'],
+            [1, 0, 'offline', 'Walk-in', 'paid at venue'],
+            [1, 1, 'free', '₹1,300'],
+            [1, 2, 'block', 'Floodlight', 'repair'],
+            [1, 3, 'block', 'Floodlight', 'repair'],
+            [1, 4, 'booked', 'Box cricket', 'advance ₹350'],
+            [1, 5, 'free', '₹1,400'],
+          ];
+          let s =
+            '<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="currentColor" stroke-width="2" opacity=".35"/></pattern></defs><g font-family="Inter,sans-serif" fill="currentColor">';
+          s +=
+            '<text x="12" y="28" font-family="Outfit,Inter,sans-serif" font-weight="700" font-size="17">Kothrud Arena · Sat 20 Dec</text>';
+          hours.forEach(
+            (t, i) =>
+              (s += `<text x="${x0 + i * w + w / 2}" y="50" text-anchor="middle" font-size="12" fill="var(--soft)">${t}</text>`),
+          );
+          rows.forEach(
+            (r) =>
+              (s += `<text x="12" y="${r.y + h / 2 + 5}" font-weight="600" font-size="13">${r.n}</text>`),
+          );
+          for (const [r, c, k, a, b] of cells) {
+            const x = x0 + c * w + 3,
+              y = rows[r].y + 3,
+              cw = w - 6,
+              ch = h - 6;
+            if (k === 'booked')
+              s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="8" fill="var(--head)"/><text x="${x + cw / 2}" y="${y + ch / 2 - 2}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--headink)">${a.split(' · ')[0]}</text><text x="${x + cw / 2}" y="${y + ch / 2 + 15}" text-anchor="middle" font-size="11" fill="var(--headink)">${b || a.split(' · ')[1] || ''}</text>`;
+            else if (k === 'held')
+              s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="8" fill="none" stroke="#ff7a1a" stroke-width="2.5" stroke-dasharray="6 4"/><text x="${x + cw / 2}" y="${y + ch / 2 - 2}" text-anchor="middle" font-size="12" font-weight="600" fill="#ff7a1a">${a}</text><text x="${x + cw / 2}" y="${y + ch / 2 + 15}" text-anchor="middle" font-size="11">${b}</text>`;
+            else if (k === 'block')
+              s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="8" fill="url(#hatch)" stroke="currentColor" stroke-opacity=".4"/><text x="${x + cw / 2}" y="${y + ch / 2 - 2}" text-anchor="middle" font-size="12" font-weight="600">${a}</text><text x="${x + cw / 2}" y="${y + ch / 2 + 15}" text-anchor="middle" font-size="11">${b}</text>`;
+            else if (k === 'offline')
+              s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="8" fill="var(--note)" stroke="var(--head)" stroke-width="2"/><text x="${x + cw / 2}" y="${y + ch / 2 - 2}" text-anchor="middle" font-size="12" font-weight="600">${a}</text><text x="${x + cw / 2}" y="${y + ch / 2 + 15}" text-anchor="middle" font-size="11">${b}</text>`;
+            else
+              s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="8" fill="var(--free)" stroke="var(--line)" stroke-width="1.5"/><text x="${x + cw / 2}" y="${y + ch / 2 + 5}" text-anchor="middle" font-size="13" font-weight="600">${a}</text>`;
+          }
+          s += `<text x="${x0 + 4 * w}" y="${rows[1].y + h + 26}" font-size="12" fill="var(--soft)">8 PM on: weekday-evening peak price</text></g>`;
+          svg.innerHTML = s;
+        }
+        sheet();
+
+        seq(
+          'd-setup',
+          ['partner', 'be', 'app'],
+          [
+            { f: 'partner', t: 'be', l: 'POST /partners/me/turfs/:turfId/slots' },
+            {
+              n: 'be',
+              l: [
+                'turf lock (turfBookingLocks):',
+                'owner owns turf? no overlap on',
+                'the same court? save; bookings',
+                'keep their price and time',
+              ],
+            },
+            { f: 'be', t: 'partner', l: '201 { slot }', d: 1 },
+            { f: 'partner', t: 'be', l: 'PATCH …/slots/:slotId' },
+            { n: 'be', l: ['capacity below active', 'bookings? → 409'] },
+            { f: 'be', t: 'partner', l: '200 { slot }', d: 1 },
+            { f: 'app', t: 'be', l: 'GET /turfs/:turfId/availability?date=' },
+            {
+              n: 'be',
+              l: [
+                'slots, cancelled dates, bookings,',
+                'holds still running →',
+                'price, spotsLeft, full, blocked',
+              ],
+            },
+            { f: 'be', t: 'app', l: 'slots[]', d: 1 },
+          ],
+          780,
+        );
+
+        seq(
+          'd-main',
+          ['app', 'be', 'rz', 'db'],
+          [
+            { f: 'app', t: 'be', l: 'GET /api/turfs/:turfId/availability?date=' },
+            { f: 'be', t: 'app', l: 'slots: price, spotsLeft, full, blocked', d: 1 },
+            {
+              f: 'app',
+              t: 'be',
+              l: 'POST /api/turfs/:turfId/bookings { slotId, date }   + Idempotency-Key',
+            },
+            {
+              n: ['be', 'db'],
+              l: [
+                'One transaction on turfBookingLocks/{turfId}:',
+                'turf active? slot runs that date, not cancelled, not past, inside the booking window? a place left?',
+                'write turfBookings "awaiting_payment" (holdExpiresAt) + payments/{id} + the hold in Turfs.timeSlots',
+              ],
+            },
+            { f: 'be', t: 'rz', l: 'create order (auto-capture, notes: paymentId)' },
+            { f: 'rz', t: 'be', l: 'order_id', d: 1 },
+            {
+              f: 'be',
+              t: 'app',
+              l: '201 { booking, payment, checkout { keyId, razorpayOrderId, amountPaise } }',
+              d: 1,
+            },
+            { f: 'app', t: 'rz', l: 'open Checkout' },
+            { n: 'rz', l: ['customer pays: UPI / card'] },
+            { f: 'rz', t: 'app', l: 'Checkout success', d: 1 },
+            { f: 'rz', t: 'be', l: 'webhook payment.captured (signed)', hot: 1 },
+            {
+              n: ['be', 'db'],
+              hot: 1,
+              l: [
+                'check signature · claim event id (dedupe) · find the payment',
+                'one transaction: amount matches, booking still payable, slot not started or closed,',
+                'a place left (its own hold counts) → booking "confirmed", payment "fulfilled"',
+                'then WhatsApp: booked → customer, owner, team',
+              ],
+            },
+            { f: 'be', t: 'rz', l: '200', d: 1 },
+            { f: 'app', t: 'be', l: 'GET /api/payments/:paymentId   (every 2–3 s)' },
+            { f: 'be', t: 'app', l: '"fulfilled" + booking "confirmed" → show Booked', d: 1 },
+          ],
+          1000,
+        );
+
+        seq(
+          'd-free',
+          ['app', 'be', 'db'],
+          [
+            { f: 'app', t: 'be', l: 'POST /api/turfs/:id/bookings (price 0)' },
+            {
+              n: ['be', 'db'],
+              l: ['one transaction, turf lock:', 'same checks as paid', 'booking "confirmed"'],
+            },
+            { n: 'be', l: ['WhatsApp: customer,', 'owner, team'] },
+            { f: 'be', t: 'app', l: '201 { booking, payment: null }', d: 1 },
+            { n: 'app', l: ['show Booked'] },
+          ],
+          760,
+        );
+
+        seq(
+          'd-late',
+          ['app', 'be', 'rz'],
+          [
+            { f: 'app', t: 'be', l: 'GET /api/payments/:paymentId' },
+            { n: 'be', l: ['still "created",', 'last check > 10 s ago'] },
+            { f: 'be', t: 'rz', l: 'fetch payments of order' },
+            { f: 'rz', t: 'be', l: 'captured', d: 1 },
+            { n: 'be', l: ['same confirm step', 'as the webhook'] },
+            { f: 'be', t: 'app', l: '"fulfilled"', d: 1 },
+            { f: 'rz', t: 'be', l: 'webhook (late)', hot: 1 },
+            { n: 'be', l: ['already fulfilled:', 'nothing repeated'] },
+            { f: 'be', t: 'rz', l: '200', d: 1 },
+          ],
+          760,
+        );
+
+        seq(
+          'd-cancel',
+          ['app', 'be', 'rz'],
+          [
+            { n: 'app', l: ['Checkout ondismiss', 'or payment failed'] },
+            { f: 'app', t: 'be', l: 'POST /api/turf-bookings/:id/cancel' },
+            { f: 'be', t: 'rz', l: 'fetch payments of order' },
+            { f: 'rz', t: 'be', l: 'nothing captured', d: 1 },
+            { n: 'be', l: ['booking "cancelled"', 'payment "expired"', 'hold removed, slot free'] },
+            { f: 'be', t: 'app', l: '{ booking: "cancelled" }', d: 1 },
+            { n: 'app', l: ['captured → "confirmed"', 'authorizing → 409, poll'] },
+          ],
+          760,
+        );
+
+        seq(
+          'd-refund',
+          ['app', 'be', 'rz', 'db'],
+          [
+            { f: 'rz', t: 'be', l: 'webhook payment.captured', hot: 1 },
+            {
+              n: ['be', 'db'],
+              l: [
+                'the booking can no longer happen (see the reasons below)',
+                '→ payment "rejected", booking stays cancelled / expired, no place taken',
+                '→ refund claimed: refundStatus "pending", idempotent per payment',
+              ],
+            },
+            { f: 'be', t: 'rz', l: 'existing refunds of this payment?' },
+            { f: 'rz', t: 'be', l: 'none', d: 1 },
+            { f: 'be', t: 'rz', l: 'refund (exact amount, speed optimum)' },
+            { f: 'rz', t: 'be', l: 'refund accepted (still "pending")', d: 1 },
+            { n: 'be', l: ['WhatsApp: refunded because …'] },
+            { f: 'rz', t: 'be', l: 'webhook refund.processed', hot: 1 },
+            { n: ['be', 'db'], l: ['refundStatus "refunded"', 'payment "refunded"'] },
+            { f: 'app', t: 'be', l: 'GET /api/turf-bookings/:id' },
+            { f: 'be', t: 'app', l: 'cancelled, ₹ refunded + reason', d: 1 },
+          ],
+          1000,
+        );
+
+        seq(
+          'd-block',
+          ['partner', 'be', 'rz', 'app'],
+          [
+            {
+              f: 'partner',
+              t: 'be',
+              l: 'POST /partners/me/turfs/:id/slots/:slotId/cancel-date { date, reason }',
+            },
+            {
+              n: 'be',
+              l: [
+                'turf lock: add the date to',
+                'cancelledDates → no new',
+                'bookings there from now',
+              ],
+            },
+            { n: 'be', l: ['for each booking that date,', 'its own transaction'] },
+            { f: 'be', t: 'rz', l: 'paid: refund in full' },
+            { f: 'rz', t: 'be', l: 'refund accepted', d: 1 },
+            { n: 'be', l: ['holding: expired', '(late pay → refunded)'] },
+            { f: 'be', t: 'app', l: "WhatsApp: cancelled (owner's reason) + ₹ refunded", hot: 1 },
+            { f: 'be', t: 'partner', l: '{ slot, cancelledBookings }', d: 1 },
+          ],
+          1000,
+        );
+
+        rows('t-price', [
+          ['Mon–Fri 06:00–17:00, 60 min', '₹800 (off-peak), capacity 1'],
+          ['Mon–Fri 18:00–23:00, 60 min', '₹1,400 (peak)'],
+          ['Sat, Sun 06:00–23:00', '₹1,300, its own slot'],
+          ['Twin pitches as one court', 'capacity 2: two bookings per slot'],
+          ['Free practice slot', 'price 0: confirmed at once, no Checkout'],
+        ]);
+        rows('t-plans', [
+          [
+            'Full',
+            'price + platform fee',
+            '<code>awaiting_payment</code>, held ' + '<code>holdExpiresAt</code>',
+            'yes',
+            'paid ₹ in full',
+          ],
+          [
+            'Free',
+            'nothing',
+            '<code>confirmed</code> at once',
+            'no (<code>payment: null</code>)',
+            'free booking',
+          ],
+          [
+            'Advance ' + tag('build'),
+            '<code>advancePercent</code> or a fixed amount',
+            '<code>awaiting_payment</code>',
+            'yes',
+            'advance paid, balance at venue',
+          ],
+        ]);
+        rows('t-reasons', [
+          [
+            'Booking cancelled (Checkout closed) before the payment arrived',
+            '100%',
+            'the booking was cancelled before the payment arrived',
+          ],
+          [
+            'Slot already started when the payment arrived',
+            '100%',
+            'the slot had already started when the payment arrived',
+          ],
+          [
+            'Hold ran out and the slot filled meanwhile',
+            '100%',
+            'the slot was booked by someone else while you were paying',
+          ],
+          ['Owner cancelled the date', '100%', 'the turf closed this slot on that date'],
+          ['Owner retired the slot while paying', '100%', 'the turf no longer offers this slot'],
+          ['Turf deactivated while paying', '100%', 'the turf is not taking bookings right now'],
+          [
+            'Amount different from the booking',
+            'that payment',
+            'the amount paid did not match the booking',
+          ],
+          [
+            'Owner cancelled a confirmed booking',
+            '100%',
+            'the turf cancelled your booking: &lt;reason&gt;',
+          ],
+          [
+            'Customer cancelled before the cut-off',
+            '<code>TURF_BOOKING_CANCEL_REFUND_PERCENT</code>',
+            'your cancellation refund',
+          ],
+        ]);
+        rows('t-after', [
+          [
+            'Owner cancels a booking',
+            'Owner, before the slot',
+            'Full refund of what was paid online, WhatsApp with reason',
+            tag('live'),
+          ],
+          [
+            'Customer cancels',
+            'Customer, before <code>TURF_BOOKING_CANCEL_CUTOFF_HOURS</code>',
+            'Policy refund; inside the cut-off: 409',
+            tag('live'),
+          ],
+          [
+            'No-show / completed',
+            'Owner, after the slot started',
+            '<code>POST …/outcome</code>; before the start: 409',
+            tag('live'),
+          ],
+          [
+            'Completed automatically',
+            '<code>turf:jobs</code>, <code>TURF_BOOKING_AUTO_COMPLETE_HOURS</code> after the end',
+            '<code>completed</code>',
+            tag('live'),
+          ],
+          [
+            'Owner proposes a new time',
+            'Owner, before the slot',
+            'Customer accepts or declines (full refund)',
+            tag('build'),
+          ],
+          ['Balance collected', 'Owner, advance bookings', 'recorded for settlement', tag('build')],
+          [
+            'Walk-in / phone booking',
+            'Owner',
+            'today through the WhatsApp owner bot; takes places from the slot',
+            tag('build'),
+          ],
+        ]);
+        rows('t-pay', [
+          ['<code>none</code>', 'Free', 'Free booking'],
+          ['<code>created</code>', 'Waiting for payment', 'Not paid yet'],
+          ['<code>fulfilled</code>', 'Paid', 'Paid online'],
+          ['<code>rejected</code>', 'Paid, being refunded', 'Refunded (booking failed)'],
+          ['<code>partially_refunded</code>', 'Partly refunded', 'Partly refunded'],
+          ['<code>refunded</code>', 'Refunded', 'Refunded'],
+          ['<code>expired</code>', 'Not paid', 'Not paid'],
+          ['<code>failed</code>', 'Payment could not start', 'Not paid'],
+        ]);
+        rows('t-ref', [
+          ['<code>pending</code>', 'Refund in progress', 'Refund in progress'],
+          ['<code>refunded</code>', 'Refunded', 'Refunded'],
+          ['<code>due</code>', 'Refund due', 'Refund due (TurfBuddie)'],
+          ['<code>failed</code>', 'Refund delayed', 'Refund failed (TurfBuddie handles it)'],
+        ]);
+        const G = (g, list) => list.map((r, i) => [i ? '' : g, ...r.slice(0, 2), tag(r[2])]);
+        const cases = [
+          ...G('Owner setup', [
+            ['Two slots overlap on the same court', '409 ✓', 'live'],
+            ['Capacity lowered below active bookings', '409 ✓', 'live'],
+            [
+              'Price or time changed with future bookings',
+              'New bookings only; booked slots keep price, time and court',
+              'live',
+            ],
+            [
+              'Slot retired with future bookings',
+              'No new bookings; existing ones still happen',
+              'live',
+            ],
+            ["Owner edits a turf they don't own", '404 ✓', 'live'],
+            [
+              'Edit while a customer is booking the same slot',
+              'Serialised by the turf lock',
+              'live',
+            ],
+          ]),
+          ...G('Before payment', [
+            ['Date past, or beyond the booking window', '400 before any payment', 'live'],
+            ['Date cancelled by the owner', '409; listed as <code>blocked</code>', 'live'],
+            [
+              'Slot full (bookings, holds, older WhatsApp bookings)',
+              '409; <code>full</code>',
+              'live',
+            ],
+            ['Client sends its own price', 'Ignored: the server prices the slot', 'live'],
+            ['Double tap with the same Idempotency-Key', 'Same booking and hold, 200 ✓', 'live'],
+            ['Same key reused for another slot', '409', 'live'],
+            ['Customer already has this slot', '409', 'live'],
+            ['Razorpay down when creating the order', 'Error, nothing held', 'live'],
+            ['Free slot over a per-day free limit', '409', 'build'],
+          ]),
+          ...G('Paying', [
+            ['Normal payment', 'Confirmed once; WhatsApp once ✓', 'live'],
+            ['Checkout closed, nothing paid', 'Cancel frees the slot at once ✓', 'live'],
+            [
+              'Checkout closed, but the money went through',
+              'Cancel confirms the booking instead ✓',
+              'live',
+            ],
+            ['Payment still authorizing', 'Cancel answers 409; keep polling', 'live'],
+            ['Advance plan', 'Only the advance charged', 'build'],
+          ]),
+          ...G('Webhook', [
+            ['Forged or missing signature', '400, nothing changes', 'live'],
+            ['Same event delivered twice', 'Skipped, nothing repeated', 'live'],
+            ['Database or server error', '500, Razorpay retries', 'live'],
+            [
+              'Webhook late or lost',
+              'Status read asks Razorpay (10 s); <code>payments:jobs</code> as last net',
+              'live',
+            ],
+          ]),
+          ...G('After payment', [
+            [
+              'Paid after the booking was cancelled',
+              'Full refund with the reason; no place taken ✓',
+              'live',
+            ],
+            ['Paid after the hold ran out, slot still free', 'Confirmed', 'live'],
+            ['Paid after the hold ran out, slot full', 'Full refund', 'live'],
+            ['Wrong amount', 'Refunded, never confirmed', 'live'],
+            [
+              'Refund refused by Razorpay',
+              'Retried with backoff by <code>payments:jobs</code>',
+              'live',
+            ],
+            [
+              'Refund accepted but not yet processed',
+              'Shown as pending; refunded only from Razorpay',
+              'live',
+            ],
+          ]),
+          ...G('Owner cancels a date', [
+            [
+              'Date with paid, holding and free bookings',
+              'Paid refunded in full; holds expired; free cancelled; all told ✓',
+              'live',
+            ],
+            [
+              'Payment completing while the date is cancelled',
+              "Seen in that booking's transaction and refunded",
+              'live',
+            ],
+            ['Booking the cancelled date afterwards', '409; shown as <code>blocked</code>', 'live'],
+            ['Date reopened', 'Slot bookable again; cancelled bookings stay cancelled', 'live'],
+            ['Preview of affected bookings first', '—', 'build'],
+          ]),
+          ...G('After booking', [
+            ['Owner cancels a confirmed booking', 'Full refund, WhatsApp ✓', 'live'],
+            ['Customer cancels before / inside the cut-off', 'Policy refund / 409 ✓', 'live'],
+            ['No-show marked before the slot started', '409 ✓', 'live'],
+            ['Holds or expired bookings', 'Never shown in the Partner App ✓', 'live'],
+            ['Owner proposes a new time; declined', 'Full refund', 'build'],
+          ]),
+        ];
+        rows('t-cases', cases, true);
+        document.getElementById('case-count').textContent = cases.length;
+        document.getElementById('case-count-2').textContent = cases.length;
+
+        rows('t-when', [
+          ['Owner opens the app', 'Partner', '<code>GET /partners/me/turfs</code>'],
+          [
+            'Owner sets up or edits',
+            'Partner',
+            '<code>GET</code> / <code>POST …/slots</code>, <code>PATCH …/slots/:slotId</code> (<code>active: false</code> retires)',
+          ],
+          [
+            'Customer opens a turf, picks a date',
+            'Customer',
+            '<code>GET /turfs/:turfId/availability?date=</code>',
+          ],
+          [
+            'Customer taps Book',
+            'Customer',
+            '<code>POST /turfs/:turfId/bookings</code> with an <code>Idempotency-Key</code> made once per tap',
+          ],
+          ['Free slot', 'Customer', '<code>payment</code> is null: show Booked, nothing else'],
+          [
+            'Paid slot',
+            'Customer',
+            'Open Checkout with <code>checkout.keyId</code>, <code>razorpayOrderId</code>, <code>amountPaise</code>',
+          ],
+          [
+            'Checkout success handler',
+            'Customer',
+            'Poll <code>GET /payments/:paymentId</code> every 2–3 s until final; never mark it booked yourself',
+          ],
+          [
+            'Checkout <code>ondismiss</code> or failure',
+            'Customer',
+            '<code>POST /turf-bookings/:id/cancel</code>, then show the returned status (it may be <code>confirmed</code>)',
+          ],
+          [
+            "Customer's bookings",
+            'Customer',
+            '<code>GET /turf-bookings/mine</code>, <code>GET /turf-bookings/:id</code>; badges in <code>state</code>',
+          ],
+          [
+            'Razorpay confirms or refunds',
+            'Razorpay',
+            '<code>POST /payments/webhooks/razorpay</code> (signed)',
+          ],
+          [
+            'Owner checks the day',
+            'Partner',
+            '<code>GET …/bookings?date=</code> (counts in <code>summary</code>)',
+          ],
+          [
+            "Owner can't host a date",
+            'Partner',
+            '<code>POST …/slots/:slotId/cancel-date</code>; undo: <code>DELETE …/cancel-date/:date</code>',
+          ],
+          [
+            'Owner cancels one booking',
+            'Partner',
+            '<code>POST /partners/me/bookings/:id/cancel</code>',
+          ],
+          [
+            'After the slot',
+            'Partner',
+            '<code>POST /partners/me/bookings/:id/outcome</code>; otherwise completed by <code>turf:jobs</code>',
+          ],
+        ]);
+        document.getElementById('t-api').innerHTML = API.map(
+          (e) =>
+            `<tr><td><span class="m">${esc(e.m)}</span><code>${esc(e.p)}</code><br><b>${esc(e.n)}</b></td><td>${esc(e.w)}${e.b ? `<pre><code>${esc(JSON.stringify(e.b, null, 2))}</code></pre>` : ''}<div class="msg">Returns ${esc(e.r)}</div></td><td>${esc(e.a)}</td><td>${tag(e.s)}</td></tr>`,
+        ).join('');
+
+        /* Postman v2.1 collection: same file as postman/TurfBuddie-Partner.postman_collection.json */
+        const PM = /*PM*/ {
+          info: {
+            name: 'TurfBuddie Partner App',
+            description:
+              'Turf slot bookings: the Partner App (turf owners) and the customer booking flow. See docs/turf-slot-bookings.md and docs/turf-owner-flow.html.\n\nSetup: select the DEV environment (postman/TurfBuddie-DEV.postman_environment.json), start the API (npm run dev), then get tokens with npm run dev:token -- --as owner (ownerToken), npm run dev:token (idToken) and --as admin (adminToken). The owner must own turfId (Turfs.ownerId).\nOrder: Create slot (saves slotId) -> Availability -> Book a slot (saves bookingId, paymentId) -> pay in Razorpay Test Checkout (UPI success@razorpay) -> Payment status -> Bookings of a date.\nCollection variables: date (YYYY-MM-DD, India) and slotId / bookingId / paymentId, filled by the requests. Requests in Planned are not built yet.',
+            schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+          },
+          variable: [
+            {
+              key: 'baseUrl',
+              value: 'http://localhost:4000/api',
+            },
+            {
+              key: 'turfId',
+              value: '',
+            },
+            {
+              key: 'date',
+              value: '',
+            },
+            {
+              key: 'slotId',
+              value: '',
+            },
+            {
+              key: 'bookingId',
+              value: '',
+            },
+            {
+              key: 'paymentId',
+              value: '',
+            },
+          ],
+          item: [
+            {
+              name: 'Partner App',
+              item: [
+                {
+                  name: 'My turfs',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs'],
+                    },
+                    description:
+                      "Partner App start: the turf switcher with slot counts and today's bookings. Admins get every turf.\n\nReturns: { turfs: [{ id, name, active, slots: { active, total }, today: { date, bookings } }] }",
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'List slots',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/slots',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs', '{{turfId}}', 'slots'],
+                    },
+                    description:
+                      'Slots screen: every slot (active and retired) with its cancelled dates ahead.\n\nReturns: { turf, slots: [{ id, court, days, start, end, capacity, price, active, cancelledDates }] }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'Create slot',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/slots',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs', '{{turfId}}', 'slots'],
+                    },
+                    description:
+                      'Owner adds a slot: court, days (or "daily"), start, length, capacity, price (0 = free). Peak and off-peak prices are separate slots. 409 if it overlaps an active slot of the same court.\n\nReturns: 201 { slot, slots }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "court": "Pitch A",\n  "sports": [\n    "Football"\n  ],\n  "formats": [\n    "5v5"\n  ],\n  "days": "daily",\n  "start": "18:00",\n  "durationMinutes": 60,\n  "capacity": 1,\n  "price": 1200,\n  "validFrom": null,\n  "validUntil": null,\n  "note": "Floodlit"\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                  event: [
+                    {
+                      listen: 'test',
+                      script: {
+                        type: 'text/javascript',
+                        exec: [
+                          'const body = pm.response.json();',
+                          'const pick = (path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), body);',
+                          'if (pick("data.slot.id")) pm.collectionVariables.set("slotId", pick("data.slot.id"));',
+                        ],
+                      },
+                    },
+                  ],
+                },
+                {
+                  name: 'Update slot',
+                  request: {
+                    method: 'PATCH',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs', '{{turfId}}', 'slots', '{{slotId}}'],
+                    },
+                    description:
+                      'Change price, time, days or capacity. New bookings only; booked ones keep their terms. 409 if capacity would go below the bookings already taken on a date, or the slot would overlap another on the same court.\n\nReturns: { slot }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "price": 1400,\n  "capacity": 2\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  name: 'Retire slot',
+                  request: {
+                    method: 'PATCH',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs', '{{turfId}}', 'slots', '{{slotId}}'],
+                    },
+                    description:
+                      'No new bookings on it (active: false). Booked dates still happen: cancel them with Cancel a date. active: true brings it back.\n\nReturns: { slot }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "active": false\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  name: 'Cancel a date',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}/cancel-date',
+                      host: ['{{baseUrl}}'],
+                      path: [
+                        'partners',
+                        'me',
+                        'turfs',
+                        '{{turfId}}',
+                        'slots',
+                        '{{slotId}}',
+                        'cancel-date',
+                      ],
+                    },
+                    description:
+                      "The turf can't host this slot that day. The date is closed first (no new bookings), then every booking on it is cancelled: paid ones refunded in full, unpaid holds closed, each customer told on WhatsApp.\n\nReturns: { slot, date, cancelledBookings: [{ id, was, refund: { status, amount } }] }",
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "date": "{{date}}",\n  "reason": "Floodlight repair"\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  name: 'Reopen a date',
+                  request: {
+                    method: 'DELETE',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/slots/{{slotId}}/cancel-date/{{date}}',
+                      host: ['{{baseUrl}}'],
+                      path: [
+                        'partners',
+                        'me',
+                        'turfs',
+                        '{{turfId}}',
+                        'slots',
+                        '{{slotId}}',
+                        'cancel-date',
+                        '{{date}}',
+                      ],
+                    },
+                    description:
+                      'Opens a cancelled date again. Bookings cancelled by it stay cancelled.\n\nReturns: { slot }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'Bookings of a date',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/bookings?date={{date}}',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs', '{{turfId}}', 'bookings'],
+                      query: [
+                        {
+                          key: 'date',
+                          value: '{{date}}',
+                        },
+                      ],
+                    },
+                    description:
+                      'The day sheet with dashboard counts. Never lists unpaid holds, expired ones, or holds whose late payment was refunded.\n\nReturns: { turf, range, summary: { total, upcoming, confirmed, completed, noShow, cancelled, free, refundsInProgress, refundsNeedingAttention, collectedOnline, ownerShare, payoutPending }, bookings: [{ id, court, time, customer, amount, ownerShare, payoutStatus, refund, state }] }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'Bookings of a range',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/bookings?from={{date}}&to={{date}}&status=confirmed',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs', '{{turfId}}', 'bookings'],
+                      query: [
+                        {
+                          key: 'from',
+                          value: '{{date}}',
+                        },
+                        {
+                          key: 'to',
+                          value: '{{date}}',
+                        },
+                        {
+                          key: 'status',
+                          value: 'confirmed',
+                        },
+                      ],
+                    },
+                    description:
+                      'Reports: a date range, optionally one status (confirmed, completed, no_show, cancelled).\n\nReturns: same as Bookings of a date',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'Mark outcome',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/bookings/{{bookingId}}/outcome',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'bookings', '{{bookingId}}', 'outcome'],
+                    },
+                    description:
+                      'After the slot has started: completed or no_show (no refund). 409 before the start. Unmarked bookings are completed TURF_BOOKING_AUTO_COMPLETE_HOURS after the end.\n\nReturns: { booking }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "outcome": "completed"\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  name: 'Cancel a booking',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/bookings/{{bookingId}}/cancel',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'bookings', '{{bookingId}}', 'cancel'],
+                    },
+                    description:
+                      "The turf can't host one confirmed booking that has not started. Whatever was paid online is refunded in full; the customer gets WhatsApp with the reason.\n\nReturns: { booking }",
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "reason": "Pitch waterlogged"\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              name: 'Customer',
+              item: [
+                {
+                  name: 'Availability of a date',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/turfs/{{turfId}}/availability?date={{date}}',
+                      host: ['{{baseUrl}}'],
+                      path: ['turfs', '{{turfId}}', 'availability'],
+                      query: [
+                        {
+                          key: 'date',
+                          value: '{{date}}',
+                        },
+                      ],
+                    },
+                    description:
+                      'Slot picker: every slot that day with price, amount (with platform fee), status available | full | blocked | past, and spotsLeft. Counts holds still running and older cart / WhatsApp bookings.\n\nReturns: { turf, date, day, slots: [{ slotId, court, start, end, price, platformFee, amount, capacity, booked, spotsLeft, status }] }',
+                    auth: {
+                      type: 'noauth',
+                    },
+                  },
+                },
+                {
+                  name: 'Book a slot',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Idempotency-Key',
+                        value: '{{$guid}}',
+                      },
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/turfs/{{turfId}}/bookings',
+                      host: ['{{baseUrl}}'],
+                      path: ['turfs', '{{turfId}}', 'bookings'],
+                    },
+                    description:
+                      "Book button. Free slot: 201, confirmed, payment null. Paid: 201, awaiting_payment, held BOOKING_HOLD_MINUTES; open Razorpay Checkout with payment.checkout. The same Idempotency-Key (or the customer's own hold on that slot date) returns the same booking and order with 200.\n\nReturns: 201 { booking, payment: { paymentId, orderId, amount (paise), currency, keyId, holdExpiresAt, checkout } | null }",
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{idToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "slotId": "{{slotId}}",\n  "date": "{{date}}",\n  "sport": "Football",\n  "format": "5v5"\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                  event: [
+                    {
+                      listen: 'test',
+                      script: {
+                        type: 'text/javascript',
+                        exec: [
+                          'const body = pm.response.json();',
+                          'const pick = (path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), body);',
+                          'if (pick("data.booking.id")) pm.collectionVariables.set("bookingId", pick("data.booking.id"));',
+                          'if (pick("data.payment.paymentId")) pm.collectionVariables.set("paymentId", pick("data.payment.paymentId"));',
+                        ],
+                      },
+                    },
+                  ],
+                },
+                {
+                  name: 'Payment status (poll)',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/payments/{{paymentId}}',
+                      host: ['{{baseUrl}}'],
+                      path: ['payments', '{{paymentId}}'],
+                    },
+                    description:
+                      'After Checkout closes, every 2-3 s until payment.status is final. While pending it asks Razorpay itself (at most every 10 s per payment), so a lost webhook still confirms.\n\nReturns: { payment: { status: created | fulfilled | rejected | expired | refunded }, result: { turfBookingId, status } }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{idToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'Cancel booking',
+                  request: {
+                    method: 'POST',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/turf-bookings/{{bookingId}}/cancel',
+                      host: ['{{baseUrl}}'],
+                      path: ['turf-bookings', '{{bookingId}}', 'cancel'],
+                    },
+                    description:
+                      'Checkout dismissed or failed (unpaid: Razorpay is asked first; paid after all -> confirmed; still authorizing -> 409, keep polling), or a confirmed booking before the cut-off (TURF_BOOKING_CANCEL_REFUND_PERCENT refunded).\n\nReturns: { booking }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{idToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'My bookings',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/turf-bookings/mine',
+                      host: ['{{baseUrl}}'],
+                      path: ['turf-bookings', 'mine'],
+                    },
+                    description:
+                      'My bookings screen, latest first, with the badge to show (state).\n\nReturns: { bookings: [{ id, turf, court, start, status, amount, canCancel, cancelPolicy, refund, state }] }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{idToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'One booking',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/turf-bookings/{{bookingId}}',
+                      host: ['{{baseUrl}}'],
+                      path: ['turf-bookings', '{{bookingId}}'],
+                    },
+                    description: 'Booking detail.\n\nReturns: { booking }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{idToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: 'State table',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/turf-bookings/states',
+                      host: ['{{baseUrl}}'],
+                      path: ['turf-bookings', 'states'],
+                    },
+                    description:
+                      'The badge (label, tone, hint) each app shows per booking, payment and refund status; partner.visible false = never shown to the owner.\n\nReturns: { booking, payment, refund }',
+                    auth: {
+                      type: 'noauth',
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              name: 'Razorpay',
+              item: [
+                {
+                  name: 'Payment webhook',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/payments/webhooks/razorpay',
+                      host: ['{{baseUrl}}'],
+                      path: ['payments', 'webhooks', 'razorpay'],
+                    },
+                    description:
+                      'Razorpay calls it, signed with RAZORPAY_WEBHOOK_SECRET over the raw body (x-razorpay-signature). Events: payment.authorized, payment.captured, payment.failed, refund.processed, refund.failed. A wrong signature is refused; a repeated event changes nothing.\n\nReturns: { status }',
+                    auth: {
+                      type: 'noauth',
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "event": "payment.captured",\n  "payload": {\n    "payment": {\n      "entity": {\n        "id": "pay_TEST",\n        "order_id": "order_TEST",\n        "amount": 121800,\n        "currency": "INR",\n        "status": "captured"\n      }\n    }\n  }\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              name: 'Planned',
+              item: [
+                {
+                  name: 'Add an offline booking',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/turfs/{{turfId}}/offline-bookings',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'turfs', '{{turfId}}', 'offline-bookings'],
+                    },
+                    description:
+                      "PLANNED: not implemented yet (404). Walk-in or phone booking paid at the venue. Today: the WhatsApp owner bot's block / book commands, which the slot bookings already count.\n\nReturns: { booking }",
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "slotId": "{{slotId}}",\n  "date": "{{date}}",\n  "customerName": "Walk-in team",\n  "phone": "9800000000",\n  "amountCollected": 1200\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  name: 'Propose a new time',
+                  request: {
+                    method: 'POST',
+                    header: [
+                      {
+                        key: 'Content-Type',
+                        value: 'application/json',
+                      },
+                    ],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/bookings/{{bookingId}}/reschedule',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'bookings', '{{bookingId}}', 'reschedule'],
+                    },
+                    description:
+                      'PLANNED: not implemented yet (404). Offer another slot date (status reschedule_proposed); the customer accepts or declines (full refund).\n\nReturns: { booking }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                    body: {
+                      mode: 'raw',
+                      raw: '{\n  "slotId": "{{slotId}}",\n  "date": "{{date}}",\n  "message": "Rain forecast"\n}',
+                      options: {
+                        raw: {
+                          language: 'json',
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  name: 'Settlements',
+                  request: {
+                    method: 'GET',
+                    header: [],
+                    url: {
+                      raw: '{{baseUrl}}/partners/me/settlements?from={{date}}&to={{date}}',
+                      host: ['{{baseUrl}}'],
+                      path: ['partners', 'me', 'settlements'],
+                      query: [
+                        {
+                          key: 'from',
+                          value: '{{date}}',
+                        },
+                        {
+                          key: 'to',
+                          value: '{{date}}',
+                        },
+                      ],
+                    },
+                    description:
+                      'PLANNED: not implemented yet (404). Per booking: paid online, platform fee, commission, refunds, net to the owner, payout status (from the payments ledger).\n\nReturns: { totals, rows }',
+                    auth: {
+                      type: 'bearer',
+                      bearer: [
+                        {
+                          key: 'token',
+                          value: '{{ownerToken}}',
+                          type: 'string',
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        };
+        const pm = JSON.stringify(PM, null, 2);
+        document.getElementById('pm-json').textContent = pm;
+        document.getElementById('copy-pm').addEventListener('click', async () => {
+          const msg = document.getElementById('copy-msg');
+          try {
+            await navigator.clipboard.writeText(pm);
+            msg.textContent = 'Copied. In Postman: Import → Raw text.';
+          } catch {
+            msg.textContent = 'Copy was blocked here: open "Show the JSON" and select it.';
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

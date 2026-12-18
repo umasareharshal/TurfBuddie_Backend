@@ -128,6 +128,7 @@ const shareReadSchema = z.object({
   paymentLinkId: fields.string(),
   paymentLinkUrl: fields.string(),
   paymentLinkStatus: fields.lower(),
+  paidLate: fields.boolean(),
 });
 
 const orderReadSchema = z.object({
@@ -216,6 +217,9 @@ export const shareWriteSchema = z
     paymentLinkId: z.string().min(1).nullable().optional(),
     paymentLinkUrl: z.string().min(1).nullable().optional(),
     paymentLinkStatus: z.string().min(1).nullable().optional(), // created | paid | cancelled | expired
+    // An auto-captured payment (link or the organizer's) made after the deadline: the order
+    // can never be confirmed with it, it is refunded when the order expires.
+    paidLate: z.boolean().optional(),
   })
   .strict();
 
