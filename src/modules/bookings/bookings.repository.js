@@ -108,6 +108,19 @@ export const bookingsRepository = {
   },
 
   /**
+   * Writes a turf's whole booking list read earlier in the same transaction (the slot bookings
+   * module reads the turf once, then mirrors its bookings here: see turf-bookings/turf-slots.js).
+   * Mirror entries (`turfBookingId` set) are validated; older entries are written back as read.
+   * @param {object[]} raws the stored maps, changed
+   */
+  async overwrite(turfId, raws, { tx } = {}) {
+    const next = raws.map((raw) =>
+      raw?.turfBookingId ? validateWrite(bookingWriteSchema, raw, 'booking') : raw,
+    );
+    await updateDoc(turfRef(turfId), { timeSlots: next }, tx);
+  },
+
+  /**
    * Rewrites a turf's bookings: `change(storedSlots)` receives the raw stored maps and returns
    * the new array (used to change a status, cancel or unblock). Reads the turf first, so in a
    * transaction call it before any other write.

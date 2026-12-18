@@ -24,6 +24,11 @@ import { ownerRoutes } from '#src/modules/owners/owners.routes.js';
 import { referralRoutes } from '#src/modules/referrals/referrals.routes.js';
 import { squadRoutes } from '#src/modules/squad/squad.routes.js';
 import { tournamentRoutes } from '#src/modules/tournaments/tournaments.routes.js';
+import {
+  partnerRoutes,
+  turfBookingRoutes,
+  turfSlotBookingRoutes,
+} from '#src/modules/turf-bookings/turf-bookings.routes.js';
 import { turfRoutes } from '#src/modules/turfs/turfs.routes.js';
 import { v1Routes } from '#src/modules/v1/v1.routes.js';
 import { webhookRoutes } from '#src/modules/webhooks/webhooks.routes.js';
@@ -37,8 +42,18 @@ export const apiRouter = Router();
 
 apiRouter.use('/health', healthRoutes);
 apiRouter.use('/auth', authRoutes);
+// Slot booking routes first (/turfs/:turfId/availability, POST /turfs/:turfId/bookings); the
+// older turf routes answer every other /turfs path.
+apiRouter.use('/turfs', turfSlotBookingRoutes);
 apiRouter.use('/turfs', turfRoutes);
+apiRouter.use('/turf-bookings', turfBookingRoutes);
+apiRouter.use('/partners', partnerRoutes);
 apiRouter.use('/tournaments', tournamentRoutes);
+// Partner App routes are also served under /owners/me/... (the path in the first
+// Partner App design); the rest of /owners stays with ownerRoutes.
+apiRouter.use('/owners', (req, res, next) =>
+  /^\/me(\/|$)/.test(req.path) ? partnerRoutes(req, res, next) : next(),
+);
 apiRouter.use('/owners', ownerRoutes);
 apiRouter.use('/loyalty', loyaltyRoutes);
 apiRouter.use('/referrals', referralRoutes);

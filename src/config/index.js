@@ -108,6 +108,14 @@ export const config = Object.freeze({
     refundStatusCheckMinutes: env.REFUND_STATUS_CHECK_MINUTES,
   }),
 
+  /** Turf slot bookings (Partner App slots). */
+  turfBookings: Object.freeze({
+    windowDays: env.TURF_BOOKING_WINDOW_DAYS,
+    cancelCutoffHours: env.TURF_BOOKING_CANCEL_CUTOFF_HOURS,
+    cancelRefundPercent: env.TURF_BOOKING_CANCEL_REFUND_PERCENT,
+    autoCompleteHours: env.TURF_BOOKING_AUTO_COMPLETE_HOURS,
+  }),
+
   webApp: Object.freeze({
     url: env.WEB_APP_URL,
   }),
@@ -208,6 +216,8 @@ export const config = Object.freeze({
       env.COACHING_ALERT_WHATSAPP_NUMBERS || env.TRIAL_ALERT_WHATSAPP_NUMBERS,
     ),
     planTemplates: templateMap(env.HELLOTICK_PLAN_TEMPLATES),
+    turfBookingAlertNumbers: numberList(env.TURF_BOOKING_ALERT_WHATSAPP_NUMBERS),
+    turfBookingTemplates: templateMap(env.HELLOTICK_TURF_BOOKING_TEMPLATES),
     retentionDays: env.WHATSAPP_DATA_RETENTION_DAYS,
     notifications: Object.freeze({
       customer: env.HELLOTICK_SEND_CUSTOMER_CONFIRMATION,

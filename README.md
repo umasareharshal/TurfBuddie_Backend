@@ -111,6 +111,7 @@ WhatsApp chatbot and notifications (phase 6). Production requires `HELLOTICK_WEB
 | `npm run email:test -- [to]`            | Sends the coach "profile approved" email with sample data, using the SMTP settings in `.env.production` (`--env development` for Ethereal); defaults to `SMTP_USER`           |
 | `npm run coaching:purge-id-docs`        | Deletes coach ID files 30 days after approval or rejection (`-- --dry-run` only counts)                                                                                       |
 | `npm run payments:jobs`                 | Payments housekeeping, every 5 minutes: expires unpaid payments (after checking the gateway), processes late captures, retries refunds ([docs/payments.md](docs/payments.md)) |
+| `npm run turf:jobs`                     | Turf slot bookings, every 5 minutes: expires unpaid holds, completes bookings nobody marked ([docs/turf-slot-bookings.md](docs/turf-slot-bookings.md))                        |
 | `npm run coaching:jobs`                 | Coaching housekeeping, every 15 minutes: trial and plan holds, trial reminders, plan ends and renewal reminders (`coaching:trial-jobs` is the old name)                       |
 | `npm run v1:new-key -- --name <client>` | Creates a v1 partner API key: prints the key once and the `name:hash` entry for `V1_API_KEYS`                                                                                 |
 
@@ -440,6 +441,25 @@ DEV uses **the same collection names as production** (`Turfs`, `users`, `owners`
 
 Production Firestore is **read-only** for this project. Never point tests or `.env.development` at it.
 
+## Deploying to Vercel
+
+The API runs on Vercel (Hobby) as one serverless function: `vercel.json` sends every request to
+`api/index.js`, which exports the same Express app as `npm start` (no `app.listen`, no background
+timer). GitHub Actions deploys `develop` to staging and `vX.Y.Z` tags on `main` to production,
+only after CI and Security pass. Setup, environment variables and rollback:
+[docs/deploy-vercel.md](docs/deploy-vercel.md); pipeline: [docs/CI_CD_WORKFLOW.md](docs/CI_CD_WORKFLOW.md#deployment-vercel).
+
+The background jobs are HTTP routes that a scheduler (cron-job.org on Hobby) calls with
+`Authorization: Bearer $CRON_SECRET` (`CRON_SECRET` is required on Vercel):
+
+| Route                              | Call every | Same as                        |
+| ---------------------------------- | ---------- | ------------------------------ |
+| `/api/internal/jobs/orders`        | 1 min      | the server's order sweep timer |
+| `/api/internal/jobs/payments`      | 5 min      | `npm run payments:jobs`        |
+| `/api/internal/jobs/turf`          | 5 min      | `npm run turf:jobs`            |
+| `/api/internal/jobs/notifications` | 5 min      | `npm run notifications:jobs`   |
+| `/api/internal/jobs/coaching`      | 15 min     | `npm run coaching:jobs`        |
+
 ## Contributing, CI and security
 
 Two long-lived branches: `develop` (integration) and `main` (production, protected). Work happens on short-lived branches (`feature/…`, `bugfix/…`, `chore/…`) that are squash-merged into `develop` with a Conventional Commit title; a release is a PR from `develop` to `main` plus a `vX.Y.Z` tag; urgent fixes use `hotfix/…` into `main`, then `main` is merged back into `develop`. Every PR runs lint, unit tests (Node 22 and 24), Semgrep (SAST), Trivy and `npm audit` (dependencies and licenses) and Gitleaks (secrets). HIGH and CRITICAL findings and any leaked secret block the merge.
@@ -584,7 +604,7 @@ Console for now (there is no admin API yet):
 ### Orders API (FULL / SPLIT payments)
 
 `POST /api/orders` turns the player's cart into an order and holds the slots for `BOOKING_HOLD_MINUTES`.
-`FULL` creates one auto-capture Razorpay order. `SPLIT` creates one manual-capture Razorpay order per person, and the server captures them all once every share is authorized.
+`FULL` creates one auto-capture Razorpay order. `SPLIT` creates an auto-capture Razorpay order for the organizer (captured as soon as they pay); teammates paying by Checkout get manual-capture orders that the server captures once every share is paid. A split that does not complete in time refunds every captured share.
 Points and the coupon are only reserved until the order is confirmed.
 `DELETE /api/orders/:id` checks each payment's status before it refunds anything.
 A background sweep (`ORDER_SWEEP_INTERVAL_SECONDS`) expires unpaid orders, and reads of orders, the cart and booked slots also expire them when due.
@@ -599,6 +619,16 @@ Otherwise the group is cancelled, the slot is released immediately, and every ca
 Refunds are tracked from initiated to processed or failed, with retries, reconciliation and an admin list.
 Also subscribe the webhook to `payment_link.paid`.
 See [docs/group-bookings.md](docs/group-bookings.md).
+
+### Turf slot bookings (Partner App)
+
+Turf owners publish slots (court, days, time, capacity, price; 0 = free) under `/api/partners/me/...`; customers see `GET /api/turfs/:turfId/availability?date=` and book with `POST /api/turfs/:turfId/bookings`.
+Free slots are confirmed at once. Paid slots are held for `BOOKING_HOLD_MINUTES` and paid through the payments platform (Razorpay, auto-capture): only the webhook or the server asking Razorpay confirms them, and a payment that arrives too late is refunded in full automatically.
+Every change to a turf's slots or slot bookings runs in one transaction on `turfBookingLocks/{turfId}`.
+Active slot bookings are mirrored into `Turfs.timeSlots`, so the cart, WhatsApp bot and v1 API never double-book them, and older bookings there take places in slots.
+The owner can cancel a slot date or one booking (paid bookings refunded in full) and mark bookings completed or no-show; unpaid holds are never shown to the owner.
+Run `npm run turf:jobs` and `npm run payments:jobs` every 5 minutes.
+See [docs/turf-slot-bookings.md](docs/turf-slot-bookings.md) and the Postman collection `postman/TurfBuddie-Partner.postman_collection.json`.
 
 ### Home-screen banners
 
