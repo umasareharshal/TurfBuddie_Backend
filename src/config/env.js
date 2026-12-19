@@ -242,12 +242,12 @@ const envSchema = z
     // turf_booking_confirmed_customer, turf_booking_confirmed_owner, turf_booking_confirmed_team,
     // turf_booking_cancelled. Events without a template are sent as plain text (24 h only).
     HELLOTICK_TURF_BOOKING_TEMPLATES: z.string().trim().default(''),
-    // Turf slot bookings: how many days ahead customers can book, the customer cancellation
-    // cut-off and refund (% of the amount paid), and when an unmarked booking that ended is
-    // marked completed (0 = never, the owner marks it).
     // Hourly grid the Partner App / admin schedule shows (start hour inclusive, end exclusive).
     TURF_SCHEDULE_START_HOUR: z.coerce.number().int().min(0).max(23).default(6),
     TURF_SCHEDULE_END_HOUR: z.coerce.number().int().min(1).max(24).default(23),
+    // Turf slot bookings: how many days ahead customers can book, the customer cancellation
+    // cut-off and refund (% of the amount paid), and when an unmarked booking that ended is
+    // marked completed (0 = never, the owner marks it).
     TURF_BOOKING_WINDOW_DAYS: z.coerce.number().int().min(1).max(180).default(30),
     TURF_BOOKING_CANCEL_CUTOFF_HOURS: z.coerce.number().min(0).max(168).default(6),
     TURF_BOOKING_CANCEL_REFUND_PERCENT: z.coerce.number().int().min(0).max(100).default(100),
