@@ -1,6 +1,7 @@
 import { createApp } from '#src/app.js';
 import { config } from '#src/config/index.js';
 import { logger } from '#src/core/logger.js';
+import { jobScheduler } from '#src/modules/jobs/scheduler.js';
 import { orderExpiry } from '#src/modules/orders/order-expiry.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -17,6 +18,8 @@ function start() {
 
   // Expires unpaid orders after BOOKING_HOLD_MINUTES, retries split captures and refunds.
   const stopOrderSweep = orderExpiry.start(logger);
+  // Payments, turf, notifications and coaching jobs (JOBS_*_INTERVAL_MINUTES).
+  const stopJobs = jobScheduler.start({ log: logger });
 
   server.on('error', (err) => {
     logger.fatal({ err }, 'Server failed to start');
@@ -26,6 +29,7 @@ function start() {
   const shutdown = (signal) => {
     logger.info({ signal }, 'Shutting down gracefully');
     stopOrderSweep();
+    stopJobs();
 
     server.close((err) => {
       if (err) {

@@ -1,0 +1,132 @@
+# Deploys to AWS Lightsail (container services) after CI and Security pass on the pushed commit:
+#   develop -> dev   (DEV Firebase, Razorpay test keys)
+#   main    -> prod  (production Firebase, Razorpay live keys)
+# CI and Security run here as reusable workflows, so a push runs each of them once. PRs and
+# work branches never deploy. Run it by hand (Actions > Deploy > Run workflow, on develop or
+# main) to redeploy that branch.
+#
+# AWS access: GitHub OIDC roles from infra/github-deploy-roles.yml; no AWS keys in GitHub.
+# App settings and secrets live in the Lightsail service (console), never in GitHub.
+# Until the repository variables are set, the image is still built and scanned and the deploy
+# is skipped with a notice. Docs: docs/deploy-aws.md
+name: Deploy
+
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  FAIL_SEVERITY: ${{ vars.SECURITY_FAIL_SEVERITY || 'HIGH' }}
+  # Pinned tools; update together with their checksums (docs/CI_CD_WORKFLOW.md).
+  TRIVY_VERSION: 0.76.2 # same as security.yml
+  TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+  LIGHTSAILCTL_VERSION: 1.0.8
+  LIGHTSAILCTL_SHA256: 73108f256907306ddd7fc90ff9209b8e9b256a14586c31d63222b4f58281d146
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    # Only the secret CI declares (integration tests, manual runs only).
+    secrets:
+      FIREBASE_DEV_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT }}
+
+  security:
+    name: Security
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write # only used when CODE_SCANNING_ENABLED=true
+
+  deploy:
+    name: Build, scan and deploy (${{ github.ref_name == 'main' && 'prod' || 'dev' }})
+    needs: [ci, security]
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for the AWS role
+    env:
+      TARGET: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      ROLE_ARN: ${{ github.ref_name == 'main' && vars.AWS_ROLE_ARN_PROD || vars.AWS_ROLE_ARN_DEV }}
+      SERVICE: ${{ github.ref_name == 'main' && vars.LIGHTSAIL_SERVICE_PROD || vars.LIGHTSAIL_SERVICE_DEV }}
+      APP_URL: ${{ github.ref_name == 'main' && vars.PROD_URL || vars.DEV_URL }}
+      IMAGE: turfbuddie-backend:${{ github.sha }}
+    steps:
+      - name: Check AWS is set up
+        id: setup
+        run: |
+          if [ -z "$ROLE_ARN" ] || [ -z "$SERVICE" ]; then
+            echo "::notice title=Deploy skipped::Set the repository variables AWS_ROLE_ARN_${TARGET^^} and LIGHTSAIL_SERVICE_${TARGET^^} (Settings > Secrets and variables > Actions > Variables) to deploy ${GITHUB_REF_NAME} to ${TARGET}. See docs/deploy-aws.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Build the image
+        run: |
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$IMAGE" .
+      - name: Install Trivy (checksum verified)
+        run: |
+          file="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${file}"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/$file" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" trivy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan the image (Trivy)
+        # Unfixed OS advisories have nothing to upgrade to; Dependabot's base image updates and
+        # the next deploy pick up their fixes.
+        run: trivy image --scanners vuln --ignore-unfixed --quiet --format json --output trivy-image.json "$IMAGE"
+      - name: Upload image scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image-${{ env.TARGET }}
+          path: trivy-image.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Report and gate (image)
+        run: node .github/scripts/security-report.mjs trivy trivy-image.json
+      - name: Sign in to AWS (OIDC)
+        if: steps.setup.outputs.ready == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: github-deploy-${{ env.TARGET }}-${{ github.run_id }}
+      - name: Install lightsailctl (checksum verified)
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          file="lightsailctl_${LIGHTSAILCTL_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/aws/lightsailctl/releases/download/v${LIGHTSAILCTL_VERSION}/${file}"
+          echo "${LIGHTSAILCTL_SHA256}  $RUNNER_TEMP/$file" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/lightsailctl"
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/lightsailctl"
+          echo "$RUNNER_TEMP/lightsailctl" >> "$GITHUB_PATH"
+      - name: Deploy to Lightsail
+        id: deploy
+        if: steps.setup.outputs.ready == 'true'
+        run: bash .github/scripts/lightsail-deploy.sh "$SERVICE" "$IMAGE"
+      - name: Health check
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          URL: ${{ env.APP_URL || steps.deploy.outputs.url }}
+        run: bash .github/scripts/health-check.sh "$URL"

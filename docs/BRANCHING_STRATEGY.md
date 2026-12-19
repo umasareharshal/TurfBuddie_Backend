@@ -3,9 +3,10 @@
 Two long-lived branches and short-lived work branches:
 
 - **`main`**: production. Only receives releases (from `develop`) and hotfixes. Every commit on
-  `main` is releasable and versions are tags on `main`. Protected.
+  `main` is releasable and is **deployed to prod** once CI and Security pass; versions are tags
+  on `main`. Protected.
 - **`develop`**: integration. All features and fixes land here first and are tested together
-  (later auto-deployed to a DEV/staging environment).
+  Every push deploys to the **dev** environment on AWS ([deploy-aws.md](deploy-aws.md)).
 - **Work branches** (`feature/*`, `bugfix/*`, `hotfix/*`, `chore/*`, ...): live for days, are
   merged by pull request, then deleted.
 
@@ -137,7 +138,8 @@ git push origin v0.2.0
 
 Pushing the tag runs the **Release** workflow: it checks the tag matches `package.json` and is on
 `main`, runs lint and unit tests, and publishes a GitHub Release with notes generated from the
-merged PRs. Production deployment will hang off this workflow (phase 7).
+merged PRs. It does not deploy: prod was already deployed when the release PR was merged into
+`main`.
 
 ## Hotfix workflow
 

@@ -1,4 +1,5 @@
-# Build, lint and unit test on every PR and on main and develop. Never deploys.
+# Build, lint and unit test on every PR and on main and develop. Never deploys itself: on
+# develop and main it runs inside "Deploy" (workflow_call), which deploys only when it passes.
 # Integration tests (DEV Firebase) run only when started by hand (Actions > CI > Run workflow);
 # developers run them locally before opening a PR.
 # Docs: docs/CI_CD_WORKFLOW.md
@@ -6,9 +7,13 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main, develop]
   workflow_dispatch:
+  # develop and main: run by deploy.yml on every push.
+  workflow_call:
+    secrets:
+      FIREBASE_DEV_SERVICE_ACCOUNT:
+        description: DEV service account JSON for the integration tests (manual runs only)
+        required: false
 
 permissions:
   contents: read
@@ -68,7 +73,8 @@ jobs:
     name: Integration tests (DEV Firebase)
     # Manual runs only: about 17 minutes against the shared DEV database slowed every PR. A
     # skipped job counts as passed for a required status check, so PRs are not blocked.
-    if: github.event_name == 'workflow_dispatch'
+    # github.workflow is the caller's name when run by deploy.yml: a manual redeploy skips them.
+    if: github.event_name == 'workflow_dispatch' && github.workflow == 'CI'
     needs: [quality, unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 20

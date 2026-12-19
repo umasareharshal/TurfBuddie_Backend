@@ -443,13 +443,14 @@ Production Firestore is **read-only** for this project. Never point tests or `.e
 
 ## Contributing, CI and security
 
-Two long-lived branches: `develop` (integration) and `main` (production, protected). Work happens on short-lived branches (`feature/…`, `bugfix/…`, `chore/…`) that are squash-merged into `develop` with a Conventional Commit title; a release is a PR from `develop` to `main` plus a `vX.Y.Z` tag; urgent fixes use `hotfix/…` into `main`, then `main` is merged back into `develop`. Every PR runs lint, unit tests (Node 22 and 24), Semgrep (SAST), Trivy and `npm audit` (dependencies and licenses) and Gitleaks (secrets). HIGH and CRITICAL findings and any leaked secret block the merge.
+Two long-lived branches: `develop` (integration) and `main` (production, protected). Work happens on short-lived branches (`feature/…`, `bugfix/…`, `chore/…`) that are squash-merged into `develop` with a Conventional Commit title; a release is a PR from `develop` to `main` plus a `vX.Y.Z` tag; urgent fixes use `hotfix/…` into `main`, then `main` is merged back into `develop`. Every PR runs lint, unit tests (Node 22 and 24), Semgrep (SAST), Trivy and `npm audit` (dependencies and licenses) and Gitleaks (secrets). HIGH and CRITICAL findings and any leaked secret block the merge. After a merge the same checks run again and, when they pass, `develop` deploys to the **dev** environment and `main` to **prod** on AWS Lightsail ([docs/deploy-aws.md](docs/deploy-aws.md)).
 
 | Document                                                             | Covers                                                            |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | [docs/BRANCHING_STRATEGY.md](docs/BRANCHING_STRATEGY.md)             | Branches, naming, commit messages, versioning, releases, hotfixes |
 | [docs/PULL_REQUEST_GUIDELINES.md](docs/PULL_REQUEST_GUIDELINES.md)   | Opening, checking, reviewing and merging PRs                      |
 | [docs/CI_CD_WORKFLOW.md](docs/CI_CD_WORKFLOW.md)                     | Workflows, where results appear, repository settings, onboarding  |
+| [docs/deploy-aws.md](docs/deploy-aws.md)                             | AWS Lightsail setup, settings, deploys, rollback, costs           |
 | [docs/SECURITY_POLICY.md](docs/SECURITY_POLICY.md)                   | Least privilege, secrets, logging, supply chain, licenses         |
 | [docs/VULNERABILITY_MANAGEMENT.md](docs/VULNERABILITY_MANAGEMENT.md) | Severities, deadlines, exceptions, leaked-secret runbook          |
 
@@ -772,7 +773,7 @@ delivers within 24 hours of the person's last message. Template variables per ev
 `TEMPLATE_PARAMS` in [src/modules/coaching/trial-notifications.js](src/modules/coaching/trial-notifications.js).
 
 **Background job:** `npm run coaching:jobs` releases unpaid holds and sends reminders. Run
-it every 15 minutes (a scheduled job once deployed).
+it every 15 minutes (the deployed server runs it on its own schedule).
 
 ### Coaching: plans and payments (chunk 3a)
 
