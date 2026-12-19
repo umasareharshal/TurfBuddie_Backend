@@ -13,6 +13,7 @@ import {
 } from '#src/modules/coaching/coaching.routes.js';
 import { coachPlanRoutes, enrollmentRoutes } from '#src/modules/coaching/plans.routes.js';
 import { coachTrialRoutes, trialRoutes } from '#src/modules/coaching/trials.routes.js';
+import { adminBookingRoutes, adminTurfRoutes } from '#src/modules/turf-ops/turf-ops.routes.js';
 import { healthRoutes } from '#src/modules/health/health.routes.js';
 import { loyaltyRoutes } from '#src/modules/loyalty/loyalty.routes.js';
 import { notificationRoutes } from '#src/modules/notifications/notifications.routes.js';
@@ -62,6 +63,8 @@ apiRouter.use('/notifications', notificationRoutes);
 apiRouter.use('/admin/banners', bannerAdminRoutes);
 apiRouter.use('/admin/coaches', coachAdminRoutes);
 apiRouter.use('/admin/coaching', coachingAdminRoutes);
+apiRouter.use('/admin/bookings', adminBookingRoutes);
+apiRouter.use('/admin/turfs', adminTurfRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/banners', bannerRoutes);
 apiRouter.use('/bookings', bookingRoutes);

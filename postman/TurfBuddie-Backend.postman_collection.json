@@ -1153,6 +1153,565 @@
       ]
     },
     {
+      "name": "Turf schedule, offline bookings and revenue (Owner)",
+      "description": "Hourly slots (\"9 AM - 10 AM\") in Turfs.timeSlots, where online orders, slot bookings, offline bookings and blocks all live, so availability, bookings and revenue always agree.",
+      "item": [
+        {
+          "name": "Bookings and revenue (my turfs)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/bookings?",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "bookings"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "turfId",
+                  "value": "{{turfId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "source",
+                  "value": "online",
+                  "disabled": true
+                },
+                {
+                  "key": "paymentStatus",
+                  "value": "paid",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Owner (admins get every turf). All bookings of the owner's turfs, online (paid orders, slot bookings) and offline, with totals: bookings, slotsBooked, turfsBooked, revenue { total, online, offline, collected, due, platformCommission, ownerEarnings } and byTurf. Unpaid checkouts and blocks are not bookings. Optional filters (enable in Params): from, to, turfId, source online|offline, paymentStatus paid|due|cancelled, status confirmed|booked_offline|completed|cancelled, limit, offset.\n\nReturns: { summary, bookings: [{ id, turfId, turfName, date, timeSlots, slotCount, source, status, customer, payment: { status, method, amount, platformCommission, ownerEarning, transactionId }, notes, bookedBy, bookedAt }], page: { offset, limit, total } }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Customer lookup by mobile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/customers/lookup?phone=9000000001",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "customers", "lookup"],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "9000000001"
+                }
+              ]
+            },
+            "description": "Owner. A registered user by exact 10-digit mobile, for \"Registered User\" offline bookings: { customer: { userUid, name, phone, email: null } } or { customer: null } (then book as guest).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Day schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/schedule?date={{bookingDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "schedule"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{bookingDate}}"
+                }
+              ]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). The hourly grid of one date with each hour's status per hour: available | booked (paid online or offline) | held (a checkout is still being paid; frees itself) | disabled (closed by owner/admin). Booked hours carry the booking (customer, source online/offline, payment); disabled hours the block (reason, by). canBook / canDisable / canEnable tell the UI which buttons to show. Call when the date or turf changes and after every action below.\n\nReturns: { turf: { id, name, price, active }, date, slots: [{ timeSlot, price, status, past, canBook, canDisable, canEnable, booking | block }], counts }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Disable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/schedule/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "schedule", "disable"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). Closes free hours on a date (maintenance, unavailable). Labels like \"9 AM - 10 AM\" (also \"9am-10am\"). A booked or held hour answers 409 with error.details.unavailableSlots and nothing changes; hours already disabled are skipped. Past dates / ended hours: 400.\n\nReturns: { date, disabled: [labels], alreadyDisabled: [labels] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\",\n    \"11 AM - 12 PM\"\n  ],\n  \"reason\": \"Maintenance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Enable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/schedule/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "schedule", "enable"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). Opens disabled hours again. Only manual blocks are removed: a booked or held hour answers 409, so a booking is never re-opened here.\n\nReturns: { date, enabled: [labels], alreadyOpen: [labels] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: walk-in / guest (paid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). After taking the payment. payment.status \"paid\" (method cash | upi | card | online_transfer | other, default cash) or \"pay_at_venue\". amount = total for all hours (defaults to the turf's hourly price x hours). Free hours only: booked, held or disabled answers 409 with error.details.unavailableSlots. The hours are taken at once (same Firestore transaction as the check) and the amount counts in revenue.\n\nReturns 201: { booking: { id, turfId, date, timeSlots, source: \"offline\", status: \"booked_offline\", customer, payment: { status: \"paid\" | \"due\", method, amount, collectedBy }, notes, bookedBy } }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"6 PM - 7 PM\",\n    \"7 PM - 8 PM\"\n  ],\n  \"customer\": {\n    \"type\": \"guest\",\n    \"name\": \"Walk-in Player\",\n    \"phone\": \"9876543210\",\n    \"email\": \"player@example.com\"\n  },\n  \"payment\": {\n    \"status\": \"paid\",\n    \"method\": \"cash\",\n    \"amount\": 2400\n  },\n  \"notes\": \"Booked over phone call\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: registered user (pay at venue)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). Same as above for a registered user (find them with Customer lookup); the booking also shows in that user's My Bookings.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"9 AM - 10 AM\"\n  ],\n  \"customer\": {\n    \"type\": \"registered\",\n    \"userUid\": \"{{customerUid}}\"\n  },\n  \"payment\": {\n    \"status\": \"pay_at_venue\"\n  },\n  \"notes\": \"Pays at the counter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: bookings, revenue and turf operations",
+      "description": "Hourly slots (\"9 AM - 10 AM\") in Turfs.timeSlots, where online orders, slot bookings, offline bookings and blocks all live, so availability, bookings and revenue always agree.",
+      "item": [
+        {
+          "name": "All bookings and revenue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/bookings?",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "bookings"],
+              "query": [
+                {
+                  "key": "ownerId",
+                  "value": "{{ownerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "turfId",
+                  "value": "{{turfId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "source",
+                  "value": "online",
+                  "disabled": true
+                },
+                {
+                  "key": "paymentStatus",
+                  "value": "paid",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admin. Every turf's bookings (online and offline) and revenue, same shape as the owner's list, with summary.byTurf (bookings, slots, revenue per turf and owner). Extra filter ownerId; others as the owner list.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Customer lookup by mobile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/customers/lookup?phone=9000000001",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "customers", "lookup"],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "9000000001"
+                }
+              ]
+            },
+            "description": "Admin. Same as the owner lookup, with the email. To search by name or email use GET /api/admin/users.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Day schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/schedule?date={{bookingDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "schedule"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{bookingDate}}"
+                }
+              ]
+            },
+            "description": "Admin, any turf (on behalf of its owner). The hourly grid of one date with each hour's status per hour: available | booked (paid online or offline) | held (a checkout is still being paid; frees itself) | disabled (closed by owner/admin). Booked hours carry the booking (customer, source online/offline, payment); disabled hours the block (reason, by). canBook / canDisable / canEnable tell the UI which buttons to show. Call when the date or turf changes and after every action below.\n\nReturns: { turf: { id, name, price, active }, date, slots: [{ timeSlot, price, status, past, canBook, canDisable, canEnable, booking | block }], counts }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Disable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/schedule/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "schedule", "disable"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). Closes free hours on a date (maintenance, unavailable). Labels like \"9 AM - 10 AM\" (also \"9am-10am\"). A booked or held hour answers 409 with error.details.unavailableSlots and nothing changes; hours already disabled are skipped. Past dates / ended hours: 400.\n\nReturns: { date, disabled: [labels], alreadyDisabled: [labels] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\",\n    \"11 AM - 12 PM\"\n  ],\n  \"reason\": \"Maintenance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Enable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/schedule/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "schedule", "enable"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). Opens disabled hours again. Only manual blocks are removed: a booked or held hour answers 409, so a booking is never re-opened here.\n\nReturns: { date, enabled: [labels], alreadyOpen: [labels] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: walk-in / guest (paid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). After taking the payment. payment.status \"paid\" (method cash | upi | card | online_transfer | other, default cash) or \"pay_at_venue\". amount = total for all hours (defaults to the turf's hourly price x hours). Free hours only: booked, held or disabled answers 409 with error.details.unavailableSlots. The hours are taken at once (same Firestore transaction as the check) and the amount counts in revenue.\n\nReturns 201: { booking: { id, turfId, date, timeSlots, source: \"offline\", status: \"booked_offline\", customer, payment: { status: \"paid\" | \"due\", method, amount, collectedBy }, notes, bookedBy } }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"6 PM - 7 PM\",\n    \"7 PM - 8 PM\"\n  ],\n  \"customer\": {\n    \"type\": \"guest\",\n    \"name\": \"Walk-in Player\",\n    \"phone\": \"9876543210\",\n    \"email\": \"player@example.com\"\n  },\n  \"payment\": {\n    \"status\": \"paid\",\n    \"method\": \"cash\",\n    \"amount\": 2400\n  },\n  \"notes\": \"Booked over phone call\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: registered user (pay at venue)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). Same as above for a registered user (find them with Customer lookup); the booking also shows in that user's My Bookings.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"9 AM - 10 AM\"\n  ],\n  \"customer\": {\n    \"type\": \"registered\",\n    \"userUid\": \"{{customerUid}}\"\n  },\n  \"payment\": {\n    \"status\": \"pay_at_venue\"\n  },\n  \"notes\": \"Pays at the counter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Banners",
       "description": "Home-screen banners. Admin creates (image + exactly one of url / turfId); apps list the active ones.",
       "item": [
@@ -6040,6 +6599,16 @@
           }
         }
       ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "customerUid",
+      "value": ""
+    },
+    {
+      "key": "ownerId",
+      "value": ""
     }
   ]
 }

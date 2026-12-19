@@ -242,6 +242,9 @@ const envSchema = z
     // turf_booking_confirmed_customer, turf_booking_confirmed_owner, turf_booking_confirmed_team,
     // turf_booking_cancelled. Events without a template are sent as plain text (24 h only).
     HELLOTICK_TURF_BOOKING_TEMPLATES: z.string().trim().default(''),
+    // Hourly grid the Partner App / admin schedule shows (start hour inclusive, end exclusive).
+    TURF_SCHEDULE_START_HOUR: z.coerce.number().int().min(0).max(23).default(6),
+    TURF_SCHEDULE_END_HOUR: z.coerce.number().int().min(1).max(24).default(23),
     // Turf slot bookings: how many days ahead customers can book, the customer cancellation
     // cut-off and refund (% of the amount paid), and when an unmarked booking that ended is
     // marked completed (0 = never, the owner marks it).
@@ -253,6 +256,13 @@ const envSchema = z
     WHATSAPP_DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   })
   .superRefine((env, ctx) => {
+    if (env.TURF_SCHEDULE_END_HOUR <= env.TURF_SCHEDULE_START_HOUR) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TURF_SCHEDULE_END_HOUR'],
+        message: 'TURF_SCHEDULE_END_HOUR must be after TURF_SCHEDULE_START_HOUR',
+      });
+    }
     if (
       env.RAZORPAY_MANUAL_CAPTURE_EXPIRY_MINUTES !== undefined &&
       env.RAZORPAY_MANUAL_CAPTURE_EXPIRY_MINUTES < env.BOOKING_HOLD_MINUTES + 5
