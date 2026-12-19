@@ -26,6 +26,3 @@ Thumbs.db
 
 # Generated documents (PDFs made for personal use; never committed)
 *.pdf
-
-# Vercel CLI project link
-.vercel/
