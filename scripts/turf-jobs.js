@@ -1,5 +1,6 @@
 /**
- * Turf slot booking housekeeping. Run every 5 minutes (a scheduled job once deployed):
+ * Turf slot booking housekeeping. Run every 5 minutes (the deployed server runs it itself:
+ * src/modules/jobs/scheduler.js; this script is for one-off runs):
  *   - marks unpaid slot bookings whose hold ran out expired (the place is already free:
  *     holds stop counting at holdExpiresAt) and removes their mirror in Turfs.timeSlots
  *   - completes confirmed bookings nobody marked TURF_BOOKING_AUTO_COMPLETE_HOURS after the end

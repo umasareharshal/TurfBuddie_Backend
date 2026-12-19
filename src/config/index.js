@@ -101,6 +101,17 @@ export const config = Object.freeze({
     refundStatusCheckMinutes: env.REFUND_STATUS_CHECK_MINUTES,
   }),
 
+  /** Scheduled jobs run by the server, in minutes (0 = off). See src/modules/jobs/scheduler.js. */
+  jobs: Object.freeze({
+    paymentsIntervalMinutes:
+      env.JOBS_PAYMENTS_INTERVAL_MINUTES ?? (env.NODE_ENV === 'production' ? 5 : 0),
+    turfIntervalMinutes: env.JOBS_TURF_INTERVAL_MINUTES ?? (env.NODE_ENV === 'production' ? 5 : 0),
+    notificationsIntervalMinutes:
+      env.JOBS_NOTIFICATIONS_INTERVAL_MINUTES ?? (env.NODE_ENV === 'production' ? 5 : 0),
+    coachingIntervalMinutes:
+      env.JOBS_COACHING_INTERVAL_MINUTES ?? (env.NODE_ENV === 'production' ? 15 : 0),
+  }),
+
   /** Turf slot bookings (Partner App slots). */
   turfBookings: Object.freeze({
     windowDays: env.TURF_BOOKING_WINDOW_DAYS,

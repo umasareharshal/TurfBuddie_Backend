@@ -1,5 +1,6 @@
 /**
- * Coaching housekeeping. Run every 15 minutes (a scheduled job once deployed):
+ * Coaching housekeeping. Run every 15 minutes (the deployed server runs it itself:
+ * src/modules/jobs/scheduler.js; this script is for one-off runs):
  *   trials  - releases times held for trials that were never paid (hold expired)
  *           - sends WhatsApp reminders to customer and coach before each trial
  *   plans   - releases seats / slots held for plans that were never paid

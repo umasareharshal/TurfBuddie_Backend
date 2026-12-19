@@ -100,6 +100,13 @@ const envSchema = z
     // Background job that expires unpaid orders, retries split captures and pending refunds.
     // 0 turns it off (the lazy checks on order / cart / slot reads still run).
     ORDER_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+    // Scheduled jobs run inside the server (src/modules/jobs/scheduler.js), in minutes; 0 = off.
+    // Empty = the default when NODE_ENV=production (5, 5, 5, 15), off otherwise. The npm
+    // scripts (payments:jobs, turf:jobs, notifications:jobs, coaching:jobs) still run them once.
+    JOBS_PAYMENTS_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
+    JOBS_TURF_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
+    JOBS_NOTIFICATIONS_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
+    JOBS_COACHING_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
     // Group bookings (Razorpay Payment Links): also let Razorpay send its own SMS / email with
     // each member's link (on top of our WhatsApp + email). Off by default.
     RAZORPAY_PAYMENT_LINK_NOTIFY: z.stringbool().default(false),

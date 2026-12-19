@@ -1,0 +1,201 @@
+# Deploying to AWS (Lightsail containers)
+
+The backend runs as a Docker container on **Amazon Lightsail container services**, in the
+Mumbai region (`ap-south-1`). There are two environments, deployed by GitHub Actions
+(`.github/workflows/deploy.yml`) after CI and Security pass:
+
+| Branch    | Environment | Lightsail service | Firebase               | Razorpay  |
+| --------- | ----------- | ----------------- | ---------------------- | --------- |
+| `develop` | dev         | `turfbuddie-dev`  | DEV (`turfbuddie-dev`) | test keys |
+| `main`    | prod        | `turfbuddie-prod` | production             | live keys |
+
+```text
+push to develop / main ──► Deploy workflow
+                            ├─ CI (lint, unit tests)          ┐ both must pass
+                            ├─ Security (Semgrep, Trivy, ...) ┘
+                            └─ build image ─► Trivy image scan ─► push to Lightsail
+                               ─► new deployment (same settings, new image)
+                               ─► Lightsail health check (/health) ─► traffic switches
+                               ─► health check from GitHub
+```
+
+- **Settings and secrets** live in each Lightsail service (environment variables of its
+  deployment), entered once in the AWS console. They are never in GitHub or in the image. Each
+  deploy copies the current settings and changes only the image.
+- **GitHub signs in to AWS without keys** (OIDC): `infra/github-deploy-roles.yml` creates one IAM
+  role per branch. The `develop` role can deploy only to the service tagged
+  `turfbuddie-env=dev`; the `main` role only to `turfbuddie-env=prod`.
+- **A failed deploy changes nothing**: Lightsail moves traffic only after the new container
+  answers `/health`. The previous deployment keeps serving and the workflow fails.
+- **Scheduled jobs** run inside the server (`src/modules/jobs/scheduler.js`): the order sweep
+  every 60 s; payments, turf and notifications every 5 minutes; coaching every 15. No external
+  scheduler is needed.
+
+## Cost
+
+| Item                                                          | Per month     |
+| ------------------------------------------------------------- | ------------- |
+| `turfbuddie-dev`: Nano (0.25 vCPU, 512 MB), 1 node            | about $7      |
+| `turfbuddie-prod`: Nano, 1 node (Micro, 1 GB, about $10 more) | about $7      |
+| HTTPS, load balancer, 500 GB transfer, image storage, logs    | included      |
+| **Total**                                                     | **about $14** |
+
+Prices without tax; check the Lightsail pricing page. Move prod to **Micro** (service >
+Capacity > Change capacity) if its memory graph stays above about 80%.
+
+## One-time setup
+
+You need: AWS console access with administrator rights (for setup only), the
+`.env.development` and `.env.production` files, the DEV Firebase key
+(`secrets/firebase-dev.json`) and a **writable** production Firebase key, Razorpay test and live
+keys.
+
+### 1. Sign in and choose the region
+
+1. Sign in at https://console.aws.amazon.com.
+2. Search for **Lightsail** and open it. Lightsail has its own console.
+3. In Lightsail, open the **Containers** tab.
+
+### 2. Create the two container services
+
+Do this twice: first `turfbuddie-dev`, then `turfbuddie-prod`.
+
+1. **Create container service**.
+2. **Container service location:** _Mumbai (ap-south-1)_. If another region shows, click
+   **Change AWS Region**.
+3. **Choose the capacity:** **Nano**, scale **1**.
+4. **Set up your first deployment** → **Specify a custom deployment**. This first deployment is a
+   placeholder (the official nginx image) that carries the settings. The first GitHub deploy
+   replaces nginx with the backend.
+   - **Container name:** `app`
+   - **Image:** `nginx:stable-alpine`
+   - **Environment variables:** add each setting from the table in
+     [Environment variables](#environment-variables) below (key on the left, value on the right).
+   - **Open ports:** `80`, protocol **HTTP**
+   - **Public endpoint:** `app`, health check path `/`
+5. **Identify your service:** name `turfbuddie-dev` (or `turfbuddie-prod`).
+6. **Tags:** add a **key-value tag**, key `turfbuddie-env`, value `dev` (or `prod`). This is
+   what lets the GitHub role deploy to this service only: without it, deploys fail with
+   "not authorized".
+7. **Create container service**. It takes about 5 to 10 minutes to become **Running**.
+8. Copy the **Public domain** shown on the service page, for example
+   `https://turfbuddie-dev.abc123xyz.ap-south-1.cs.amazonlightsail.com/`. Opening it shows
+   the nginx welcome page until the first deploy.
+
+#### Environment variables
+
+Start from the matching `.env.development` (dev) or `.env.production` (prod) file and enter
+every setting that has a value, with these changes:
+
+| Key                                                             | Dev                                                                                                           | Prod                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `NODE_ENV`                                                      | `production` (dev runs production mode on DEV data)                                                           | `production`                               |
+| `FIREBASE_SERVICE_ACCOUNT_KEY`                                  | the whole content of `secrets/firebase-dev.json`                                                              | the whole content of the writable prod key |
+| `FIREBASE_SERVICE_ACCOUNT_PATH`                                 | **leave out**                                                                                                 | **leave out**                              |
+| `PORT`                                                          | leave out (the deploy sets `4000`)                                                                            | leave out                                  |
+| `CRON_SECRET`                                                   | leave out (not used on AWS)                                                                                   | leave out                                  |
+| `TRUST_PROXY`                                                   | `true`                                                                                                        | `true`                                     |
+| `LOG_FORMAT` / `LOG_COLORS`                                     | `json` / `false`                                                                                              | `json` / `false`                           |
+| `CORS_ORIGINS`                                                  | the test web app address(es)                                                                                  | the live web app address(es)               |
+| `RAZORPAY_*`                                                    | **test** keys                                                                                                 | **live** keys                              |
+| `*_DELIVERY`                                                    | not `log`: `OTP_DELIVERY=whatsapp`, `WHATSAPP_DELIVERY=hellotick`, `EMAIL_DELIVERY=smtp`, `PUSH_DELIVERY=fcm` | same                                       |
+| `WEBHOOK_SECRET`, `OTP_HMAC_SECRET`, `HELLOTICK_WEBHOOK_SECRET` | required; different values from prod                                                                          | required                                   |
+
+The app checks its settings at start: if one is missing or wrong, the container stops, the
+deployment fails and the log names the setting (service > **Logs**).
+
+About the production Firebase key: create it in the Firebase console > Project settings >
+**Service accounts** > **Generate new private key**. Paste its content into Lightsail, then
+delete the downloaded file. Never commit it and never use it on a laptop.
+
+### 3. Create the GitHub deploy roles (CloudFormation)
+
+1. In the AWS console (not Lightsail), open **CloudFormation**, region **Asia Pacific (Mumbai)**.
+2. **Create stack** > **With new resources** > **Upload a template file** > choose
+   `infra/github-deploy-roles.yml` from the repository > **Next**.
+3. **Stack name:** `turfbuddie-github-deploy`. Parameters:
+   - `GitHubRepository`: `umasareharshal/TurfBuddie_Backend` (the default)
+   - `CreateOidcProvider`: `true`, unless **IAM > Identity providers** already lists
+     `token.actions.githubusercontent.com` (then `false`)
+4. **Next**, **Next**, tick **I acknowledge that AWS CloudFormation might create IAM resources
+   with custom names**, **Submit**.
+5. When the status is **CREATE_COMPLETE**, open the **Outputs** tab and copy `DevRoleArn` and
+   `ProdRoleArn`.
+
+### 4. GitHub settings
+
+**Settings > Secrets and variables > Actions > Variables > New repository variable.** These are
+not secrets: none of them gives access on its own.
+
+| Variable                 | Value                                                 |
+| ------------------------ | ----------------------------------------------------- |
+| `AWS_REGION`             | `ap-south-1`                                          |
+| `AWS_ROLE_ARN_DEV`       | `DevRoleArn` from step 3                              |
+| `AWS_ROLE_ARN_PROD`      | `ProdRoleArn` from step 3                             |
+| `LIGHTSAIL_SERVICE_DEV`  | `turfbuddie-dev`                                      |
+| `LIGHTSAIL_SERVICE_PROD` | `turfbuddie-prod`                                     |
+| `DEV_URL`                | dev public domain from step 2 (or the custom domain)  |
+| `PROD_URL`               | prod public domain from step 2 (or the custom domain) |
+
+**Settings > Actions > General > Actions permissions:** in the allowed actions list, add
+`aws-actions/configure-aws-credentials@*`.
+
+Until `AWS_ROLE_ARN_*` and `LIGHTSAIL_SERVICE_*` are set, the Deploy workflow still builds and
+scans the image, then skips the deploy with a notice.
+
+### 5. First deploys
+
+1. Merge anything into `develop`, or run **Actions > Deploy > Run workflow** on `develop`.
+2. The run shows CI, Security, then **Build, scan and deploy (dev)**. The deploy step waits for
+   Lightsail (about 5 to 10 minutes).
+3. Open `<DEV_URL>/health`: it answers `{"success":true,"data":{"status":"ok",...}}`.
+4. When dev works, open the release PR `develop` → `main` and merge it (merge commit): prod
+   deploys the same way.
+
+### 6. Point the integrations at the new addresses
+
+| Where                                            | Dev (`DEV_URL`)                   | Prod (`PROD_URL`)                  |
+| ------------------------------------------------ | --------------------------------- | ---------------------------------- |
+| Razorpay dashboard > Webhooks (Test mode / Live) | `<DEV_URL>/api/payment/webhook`   | `<PROD_URL>/api/payment/webhook`   |
+| HelloTick webhook                                | `<DEV_URL>/api/hellotick/webhook` | `<PROD_URL>/api/hellotick/webhook` |
+| Apps and web app API base URL                    | `<DEV_URL>/api`                   | `<PROD_URL>/api`                   |
+
+Razorpay events and secret: see the README (Razorpay webhook). Use the same
+`RAZORPAY_WEBHOOK_SECRET` as in that service's settings.
+
+## Day-to-day
+
+| Task                           | How                                                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Deploy dev / prod              | Merge into `develop` / `main`. Nothing else.                                                                                                                             |
+| Redeploy without a code change | Actions > Deploy > Run workflow, branch `develop` or `main`.                                                                                                             |
+| Change a setting or secret     | Lightsail > service > **Deployments** > **Modify your deployment** > edit the variable > **Save and deploy**. The next GitHub deploy keeps it.                           |
+| Roll back                      | Lightsail > service > **Deployments** > **Deployment history** > pick the last good version > **Modify and redeploy** (or revert the commit and merge: a normal deploy). |
+| Read logs                      | Lightsail > service > **Logs** (JSON lines; `"level":50` are errors).                                                                                                    |
+| Watch memory / CPU             | Lightsail > service > **Metrics**.                                                                                                                                       |
+| Custom domain (optional)       | Lightsail > service > **Custom domains** > create a certificate, add the DNS record it shows, then attach it. Update `DEV_URL` / `PROD_URL` and the webhooks.            |
+
+## When a deploy fails
+
+| Message in the workflow                                   | Fix                                                                                                                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Deploy skipped`                                          | Set the repository variables (step 4).                                                                                                                            |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN variable is wrong, or the run is not on `develop` / `main` (only those branches may deploy).                                                         |
+| `not authorized to perform: lightsail:...`                | The service lacks the tag `turfbuddie-env` = `dev` / `prod` (Lightsail > service > Tags).                                                                         |
+| `No deployment yet`                                       | Create the first (placeholder) deployment with the settings (step 2).                                                                                             |
+| `Service busy`                                            | Someone is deploying from the console; wait until the service is Running and re-run.                                                                              |
+| `Deployment failed`                                       | The container did not answer `/health`. Lightsail > service > **Logs**: usually a missing or wrong setting (`Invalid environment configuration`). Fix it, re-run. |
+| `Report and gate (image)` fails                           | A HIGH/CRITICAL vulnerability in the image. The job summary names the package and fixed version; see [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md).  |
+
+## Notes and limits
+
+- **One node per environment.** A restart or deploy has no downtime (Lightsail starts the new
+  container first), but a crash means a short outage until Lightsail restarts it.
+- **Both roles can read both services' settings.** AWS has no per-service permission for the
+  Lightsail read actions. Anyone who can push to `develop` or `main` can, through a workflow,
+  read either environment's secrets. Keep write access to the repository to the team, and use
+  this AWS account for TurfBuddie only. Branch protection (GitHub Pro / Team) narrows this.
+- **The npm job scripts** (`npm run payments:jobs` and so on) still work for one-off runs on a
+  laptop; the server runs the same jobs on its own schedule
+  (`JOBS_*_INTERVAL_MINUTES`, `0` turns one off).
+- The Vercel setup that came before this is kept on the `vercel-deployment` branch.

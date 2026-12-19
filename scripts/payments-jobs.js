@@ -1,5 +1,6 @@
 /**
- * Payments housekeeping. Run every 5 minutes (a scheduled job once deployed):
+ * Payments housekeeping. Run every 5 minutes (the deployed server runs it itself:
+ * src/modules/jobs/scheduler.js; this script is for one-off runs):
  *   - expires unpaid payments (after asking the gateway, so a missed capture is not lost)
  *     and releases what they held
  *   - processes payments captured late
