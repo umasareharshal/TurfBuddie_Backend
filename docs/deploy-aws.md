@@ -115,6 +115,8 @@ delete the downloaded file. Never commit it and never use it on a laptop.
    `infra/github-deploy-roles.yml` from the repository > **Next**.
 3. **Stack name:** `turfbuddie-github-deploy`. Parameters:
    - `GitHubRepository`: `umasareharshal/TurfBuddie_Backend` (the default)
+   - `GitHubRepositoryWithIds`: `umasareharshal@359440597/TurfBuddie_Backend@1500841957` (the
+     default: GitHub's sign-in token names the repository with its owner and repository ids)
    - `CreateOidcProvider`: `true`, unless **IAM > Identity providers** already lists
      `token.actions.githubusercontent.com` (then `false`)
 4. **Next**, **Next**, tick **I acknowledge that AWS CloudFormation might create IAM resources
@@ -177,15 +179,15 @@ Razorpay events and secret: see the README (Razorpay webhook). Use the same
 
 ## When a deploy fails
 
-| Message in the workflow                                   | Fix                                                                                                                                                               |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Deploy skipped`                                          | Set the repository variables (step 4).                                                                                                                            |
-| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN variable is wrong, or the run is not on `develop` / `main` (only those branches may deploy).                                                         |
-| `not authorized to perform: lightsail:...`                | The service lacks the tag `turfbuddie-env` = `dev` / `prod` (Lightsail > service > Tags).                                                                         |
-| `No deployment yet`                                       | Create the first (placeholder) deployment with the settings (step 2).                                                                                             |
-| `Service busy`                                            | Someone is deploying from the console; wait until the service is Running and re-run.                                                                              |
-| `Deployment failed`                                       | The container did not answer `/health`. Lightsail > service > **Logs**: usually a missing or wrong setting (`Invalid environment configuration`). Fix it, re-run. |
-| `Report and gate (image)` fails                           | A HIGH/CRITICAL vulnerability in the image. The job summary names the package and fixed version; see [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md).  |
+| Message in the workflow                                   | Fix                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Deploy skipped`                                          | Set the repository variables (step 4).                                                                                                                                                                                                                                                |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN variable is wrong, the run is not on `develop` / `main`, or GitHub's subject does not match the role. CloudTrail > Event history > `AssumeRoleWithWebIdentity` shows the subject GitHub sent (`userName`); it must match a `sub` value in the role's trust relationship. |
+| `not authorized to perform: lightsail:...`                | The service lacks the tag `turfbuddie-env` = `dev` / `prod` (Lightsail > service > Tags).                                                                                                                                                                                             |
+| `No deployment yet`                                       | Create the first (placeholder) deployment with the settings (step 2).                                                                                                                                                                                                                 |
+| `Service busy`                                            | Someone is deploying from the console; wait until the service is Running and re-run.                                                                                                                                                                                                  |
+| `Deployment failed`                                       | The container did not answer `/health`. Lightsail > service > **Logs**: usually a missing or wrong setting (`Invalid environment configuration`). Fix it, re-run.                                                                                                                     |
+| `Report and gate (image)` fails                           | A HIGH/CRITICAL vulnerability in the image. The job summary names the package and fixed version; see [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md).                                                                                                                      |
 
 ## Notes and limits
 
