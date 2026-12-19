@@ -5,6 +5,7 @@ export const healthService = {
     return {
       status: 'ok',
       env: config.env,
+      ...(config.deployEnv && { deployment: config.deployEnv }),
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     };

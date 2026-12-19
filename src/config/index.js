@@ -35,6 +35,8 @@ export const config = Object.freeze({
   isDevelopment: env.NODE_ENV === 'development',
   isProduction: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
+  /** Deployment label (DEPLOY_ENV, e.g. 'dev' / 'prod'), or null. Never drives behaviour. */
+  deployEnv: env.DEPLOY_ENV ?? null,
 
   server: Object.freeze({
     port: env.PORT,
