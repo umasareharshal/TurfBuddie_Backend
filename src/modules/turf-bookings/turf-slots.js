@@ -171,6 +171,9 @@ export function withMirror(legacyRaws, booking) {
     slotId: booking.slotId,
     court: booking.court,
     price: booking.price,
+    // Per booking, not per hour (the ledger counts a mirror booking's money once).
+    commission: booking.commission ?? 0,
+    payout: booking.ownerShare ?? booking.price,
     customerName: booking.customerName,
     bookingDate: `${booking.date}T00:00:00.000Z`,
     holdExpiresAt:

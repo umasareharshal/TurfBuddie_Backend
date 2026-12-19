@@ -120,6 +120,11 @@ export const config = Object.freeze({
     autoCompleteHours: env.TURF_BOOKING_AUTO_COMPLETE_HOURS,
   }),
 
+  turfOps: Object.freeze({
+    scheduleStartHour: env.TURF_SCHEDULE_START_HOUR,
+    scheduleEndHour: env.TURF_SCHEDULE_END_HOUR,
+  }),
+
   webApp: Object.freeze({
     url: env.WEB_APP_URL,
   }),

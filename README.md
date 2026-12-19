@@ -612,6 +612,15 @@ The owner can cancel a slot date or one booking (paid bookings refunded in full)
 Run `npm run turf:jobs` and `npm run payments:jobs` every 5 minutes.
 See [docs/turf-slot-bookings.md](docs/turf-slot-bookings.md) and the Postman collection `postman/TurfBuddie-Partner.postman_collection.json`.
 
+### Turf owner and admin operations (hourly slots)
+
+On the hourly grid customers book (`Turfs.timeSlots`, labels like `"9 AM - 10 AM"`), owners
+(`/api/partners/me/...`) and admins (`/api/admin/...`) can see the day schedule (available,
+booked, held, disabled), disable and enable hours, create offline bookings (registered or
+walk-in, paid or pay at venue), and list bookings with revenue (online and offline). Every write
+checks and takes the hours in one transaction on the turf document online orders also write.
+See [docs/turf-operations.md](docs/turf-operations.md).
+
 ### Home-screen banners
 
 Admins create banners; the apps show the active ones. Each banner has one image and opens

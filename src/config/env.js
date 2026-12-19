@@ -245,6 +245,9 @@ const envSchema = z
     // Turf slot bookings: how many days ahead customers can book, the customer cancellation
     // cut-off and refund (% of the amount paid), and when an unmarked booking that ended is
     // marked completed (0 = never, the owner marks it).
+    // Hourly grid the Partner App / admin schedule shows (start hour inclusive, end exclusive).
+    TURF_SCHEDULE_START_HOUR: z.coerce.number().int().min(0).max(23).default(6),
+    TURF_SCHEDULE_END_HOUR: z.coerce.number().int().min(1).max(24).default(23),
     TURF_BOOKING_WINDOW_DAYS: z.coerce.number().int().min(1).max(180).default(30),
     TURF_BOOKING_CANCEL_CUTOFF_HOURS: z.coerce.number().min(0).max(168).default(6),
     TURF_BOOKING_CANCEL_REFUND_PERCENT: z.coerce.number().int().min(0).max(100).default(100),
@@ -253,6 +256,13 @@ const envSchema = z
     WHATSAPP_DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   })
   .superRefine((env, ctx) => {
+    if (env.TURF_SCHEDULE_END_HOUR <= env.TURF_SCHEDULE_START_HOUR) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TURF_SCHEDULE_END_HOUR'],
+        message: 'TURF_SCHEDULE_END_HOUR must be after TURF_SCHEDULE_START_HOUR',
+      });
+    }
     if (
       env.RAZORPAY_MANUAL_CAPTURE_EXPIRY_MINUTES !== undefined &&
       env.RAZORPAY_MANUAL_CAPTURE_EXPIRY_MINUTES < env.BOOKING_HOLD_MINUTES + 5
