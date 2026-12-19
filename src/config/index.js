@@ -69,13 +69,6 @@ export const config = Object.freeze({
     secret: env.WEBHOOK_SECRET,
   }),
 
-  jobs: Object.freeze({
-    cronSecret: env.CRON_SECRET,
-  }),
-
-  /** Running as Vercel serverless functions (no long-lived process, no background timers). */
-  isVercel: Boolean(env.VERCEL),
-
   v1: Object.freeze({
     apiKeys: Object.freeze(env.V1_API_KEYS),
     acceptLegacyHellotickKey: env.V1_ACCEPT_LEGACY_HELLOTICK_KEY,

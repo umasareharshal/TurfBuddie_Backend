@@ -41,7 +41,6 @@
 import { Timestamp } from 'firebase-admin/firestore';
 
 import { config } from '#src/config/index.js';
-import { runInBackground } from '#src/core/background.js';
 import { runTransaction } from '#src/core/db/transaction.js';
 import { ConflictError } from '#src/core/errors/index.js';
 import { logger } from '#src/core/logger.js';
@@ -395,45 +394,37 @@ async function confirmInTx(tx, order, { shares, paymentId, now, log, captureStat
  * person) and the turf owner. Never throws, never awaited.
  */
 function afterConfirmed(order, paymentId, log) {
-  runInBackground(
-    cartsRepository
-      .deleteIfFor(order.userUid, { turfId: order.turfId, monthSlot: order.monthSlot })
-      .catch((err) =>
-        log.warn({ err, orderId: order.id }, 'Could not clear the cart after payment'),
-      ),
-  );
-  runInBackground(orderNotifications.confirmed(order, log));
-  runInBackground(orderNotifications.ownerBooked(order, log));
-  runInBackground(
-    bookingNotifications.bookingConfirmed(
-      {
-        turfId: order.turfId,
-        userUid: order.userUid,
-        daySlot: order.daySlot,
-        monthSlot: order.monthSlot,
-        timeSlots: order.timeSlots,
-        bookingId: paymentId,
-        amount: rupees(order.amountPaise),
-        customerPhone: order.raw.userDetails.phone,
-        customerName: order.raw.userDetails.fullName,
-        notifyCustomer: false, // players are notified by orderNotifications.confirmed
-        ...(!isFull(order) && {
-          splitInfo: `Split with: ${order.raw.shares.map((s) => `${s.name} (₹${rupees(s.amountPaise)})`).join(', ')}`,
-        }),
-      },
-      log,
-    ),
+  void cartsRepository
+    .deleteIfFor(order.userUid, { turfId: order.turfId, monthSlot: order.monthSlot })
+    .catch((err) => log.warn({ err, orderId: order.id }, 'Could not clear the cart after payment'));
+  void orderNotifications.confirmed(order, log);
+  void orderNotifications.ownerBooked(order, log);
+  void bookingNotifications.bookingConfirmed(
+    {
+      turfId: order.turfId,
+      userUid: order.userUid,
+      daySlot: order.daySlot,
+      monthSlot: order.monthSlot,
+      timeSlots: order.timeSlots,
+      bookingId: paymentId,
+      amount: rupees(order.amountPaise),
+      customerPhone: order.raw.userDetails.phone,
+      customerName: order.raw.userDetails.fullName,
+      notifyCustomer: false, // players are notified by orderNotifications.confirmed
+      ...(!isFull(order) && {
+        splitInfo: `Split with: ${order.raw.shares.map((s) => `${s.name} (₹${rupees(s.amountPaise)})`).join(', ')}`,
+      }),
+    },
+    log,
   );
 }
 
 /** Split: tells the organizer a teammate paid (push). Never throws, never awaited. */
 function notifySharePaid(orderId, shareIndex, log) {
-  runInBackground(
-    ordersRepository
-      .findById(orderId)
-      .then((order) => orderNotifications.sharePaid(order, shareIndex, log))
-      .catch((err) => log.warn({ err, orderId }, 'Could not send the share paid push')),
-  );
+  void ordersRepository
+    .findById(orderId)
+    .then((order) => orderNotifications.sharePaid(order, shareIndex, log))
+    .catch((err) => log.warn({ err, orderId }, 'Could not send the share paid push'));
 }
 
 /** Writes only: gives back the points of a confirmed order and un-redeems its coupon. */
@@ -681,21 +672,19 @@ async function refundShares(
     // WhatsApp + email refund notice; Checkout payers get the WhatsApp refund message.
     if (after && (isLinkGroup(after) || s.paymentLinkId)) {
       const share = after.raw.shares[s.index];
-      runInBackground(orderNotifications.groupRefund(after, share, log));
+      void orderNotifications.groupRefund(after, share, log);
     } else if (!r.adopted && !r.alreadyRefunded) {
-      runInBackground(
-        bookingNotifications.refunded(
-          {
-            phone: s.phone,
-            userUid: s.uid ?? undefined,
-            name: s.name,
-            what: 'booking',
-            reason,
-            amount: rupees(s.amountPaise),
-            paymentId: s.razorpayPaymentId,
-          },
-          log,
-        ),
+      void bookingNotifications.refunded(
+        {
+          phone: s.phone,
+          userUid: s.uid ?? undefined,
+          name: s.name,
+          what: 'booking',
+          reason,
+          amount: rupees(s.amountPaise),
+          paymentId: s.razorpayPaymentId,
+        },
+        log,
       );
     }
   }
@@ -973,23 +962,19 @@ async function close(
         groupBookingLog.cancelled(closedOrder, (sh) => memberRefundStatus(closedOrder, sh), log);
       }
     }
-    runInBackground(
-      ordersRepository
-        .findById(orderId)
-        .then((closed) =>
-          orderNotifications.closed(
-            closed,
-            {
-              expired: target === ORDER_STATUS.EXPIRED,
-              byPlayer: reason.startsWith('cancelled by player'),
-            },
-            log,
-          ),
-        )
-        .catch((err) =>
-          log.warn({ err, orderId }, 'Could not send the order closed notifications'),
+    void ordersRepository
+      .findById(orderId)
+      .then((closed) =>
+        orderNotifications.closed(
+          closed,
+          {
+            expired: target === ORDER_STATUS.EXPIRED,
+            byPlayer: reason.startsWith('cancelled by player'),
+          },
+          log,
         ),
-    );
+      )
+      .catch((err) => log.warn({ err, orderId }, 'Could not send the order closed notifications'));
   }
   return outcome;
 }
@@ -1427,20 +1412,16 @@ export const orderLifecycle = {
     // Paid into an order that is already over (cancelled, expired): the payer is told it is
     // refunded. Once per share.
     if (outcome.status === 'late_left_uncaptured' && outcome.closed) {
-      runInBackground(
-        ordersRepository
-          .findById(orderId)
-          .then((o) => orderNotifications.latePayment(o, shareIndex, log))
-          .catch((err) => log.warn({ err, orderId }, 'Could not send the late payment notice')),
-      );
+      void ordersRepository
+        .findById(orderId)
+        .then((o) => orderNotifications.latePayment(o, shareIndex, log))
+        .catch((err) => log.warn({ err, orderId }, 'Could not send the late payment notice'));
     }
     // SPLIT: give the unused payment back now (not awaited: the webhook answers at once; the
     // sweeper retries a release that fails).
     if (['late_left_uncaptured', 'amount_mismatch', 'duplicate'].includes(outcome.status)) {
-      runInBackground(
-        releaseAuthorized(orderId, { log }).catch((err) =>
-          log.warn({ err, orderId }, 'Could not release an unused payment (the sweeper retries)'),
-        ),
+      void releaseAuthorized(orderId, { log }).catch((err) =>
+        log.warn({ err, orderId }, 'Could not release an unused payment (the sweeper retries)'),
       );
     }
     if (outcome.allAuthorized) {
@@ -1574,12 +1555,10 @@ export const orderLifecycle = {
         await refundShares(orderId, { reason: 'paid after the order was closed', log });
         // Group bookings: the member gets the group refund message (refundShares).
         if (!outcome.link) {
-          runInBackground(
-            ordersRepository
-              .findById(orderId)
-              .then((closed) => orderNotifications.latePayment(closed, shareIndex, log))
-              .catch((err) => log.warn({ err, orderId }, 'Could not send the late payment notice')),
-          );
+          void ordersRepository
+            .findById(orderId)
+            .then((closed) => orderNotifications.latePayment(closed, shareIndex, log))
+            .catch((err) => log.warn({ err, orderId }, 'Could not send the late payment notice'));
         }
         return { status: 'refunded' };
       case 'late_expire':

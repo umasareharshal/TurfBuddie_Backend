@@ -20,19 +20,15 @@ The rules every developer follows on this repository. How to report a vulnerabil
 **Never** commit, paste or log a secret: no keys in code, tests, fixtures, Postman files, PR
 descriptions, issues or chat.
 
-| Secret                                                            | Local development                        | CI                                       | Production and staging (Vercel)                                                |
-| ----------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
-| Firebase service account (`FIREBASE_SERVICE_ACCOUNT_KEY/_PATH`)   | `secrets/*.json` (git-ignored)           | `FIREBASE_DEV_SERVICE_ACCOUNT` secret    | Vercel environment variables                                                   |
-| `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`                  | `.env.development` (test-mode keys)      | Not needed (tests fake Razorpay)         | Vercel environment variables                                                   |
-| `OTP_HMAC_SECRET`                                                 | `.env.*`                                 | Random per run                           | Vercel environment variables                                                   |
-| `WEBHOOK_SECRET`, `HELLOTICK_WEBHOOK_SECRET`, `HELLOTICK_API_KEY` | `.env.*`                                 | Not needed                               | Vercel environment variables                                                   |
-| `SMTP_PASSWORD`                                                   | `.env.development` (Ethereal test inbox) | Not needed                               | Vercel environment variables                                                   |
-| `CRON_SECRET` (scheduled job endpoints)                           | `.env.*` (optional)                      | Fixed test value in `vitest.config.js`   | Vercel environment variables (different per environment); cron-job.org headers |
-| `VERCEL_TOKEN` (deploy access)                                    | Not needed                               | `VERCEL_TOKEN` secret (deploy jobs only) | -                                                                              |
+| Secret                                                            | Local development                        | CI                                    | Production (AWS, phase 7) |
+| ----------------------------------------------------------------- | ---------------------------------------- | ------------------------------------- | ------------------------- |
+| Firebase service account (`FIREBASE_SERVICE_ACCOUNT_KEY/_PATH`)   | `secrets/*.json` (git-ignored)           | `FIREBASE_DEV_SERVICE_ACCOUNT` secret | AWS secret store          |
+| `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`                  | `.env.development` (test-mode keys)      | Not needed (tests fake Razorpay)      | AWS secret store          |
+| `OTP_HMAC_SECRET`                                                 | `.env.*`                                 | Random per run                        | AWS secret store          |
+| `WEBHOOK_SECRET`, `HELLOTICK_WEBHOOK_SECRET`, `HELLOTICK_API_KEY` | `.env.*`                                 | Not needed                            | AWS secret store          |
+| `SMTP_PASSWORD`                                                   | `.env.development` (Ethereal test inbox) | Not needed                            | AWS secret store          |
 
-- **Vercel environment variables** are encrypted and scoped per environment: Production holds the
-  live values, Preview (staging) the DEV project and Razorpay test keys. They are never copied into
-  GitHub; deploy jobs read them with `vercel pull` on the runner only.
+- **AWS secret store** means Secrets Manager (with ECS) or the service's encrypted environment settings (with Lightsail); chosen in phase 7.
 - `.env.*` (except `.env.example`) and `secrets/` are git-ignored. `.env.example` contains
   names and safe defaults only.
 - CI secrets live in **Settings > Secrets and variables > Actions** (and **Dependabot** for
@@ -62,10 +58,8 @@ descriptions, issues or chat.
   SHA-256 checksums; Semgrep runs from an image pinned by digest. To update, see
   [CI_CD_WORKFLOW.md](CI_CD_WORKFLOW.md#updating-tools).
 - **Installs:** CI runs `npm ci --ignore-scripts`, so dependency install scripts never run.
-- **PRs never deploy** and never get production credentials. Production deploys only from
-  version tags on `main`, after CI and Security passed on the tagged commit; staging deploys from
-  `develop` after the same checks. The tag is the approval until a paid plan allows a protected
-  `production` environment. See [CI_CD_WORKFLOW.md](CI_CD_WORKFLOW.md#deployment-vercel).
+- **PRs never deploy** and never get production credentials. Deployment runs only from version
+  tags on `main` (phase 7), behind manual approval.
 
 ## 5. Dependencies
 
