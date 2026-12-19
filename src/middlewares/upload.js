@@ -1,17 +1,13 @@
 /**
  * Multipart form uploads (multer, kept in memory, never written to disk).
- * Only images, at most 4 MB, one file per field.
+ * Only images, at most 5 MB, one file per field.
  */
 import multer from 'multer';
 
 import { BadRequestError } from '#src/core/errors/index.js';
 
 export const IMAGE_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/webp']);
-// 4 MB: Vercel rejects any request body over 4.5 MB (FUNCTION_PAYLOAD_TOO_LARGE) before it reaches
-// the app, so a larger limit here would only give a less helpful error. A form with several files
-// must also stay under 4.5 MB in total.
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const MAX_MB = MAX_IMAGE_BYTES / (1024 * 1024);
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 /**
  * Parses a multipart form into `req.body` (text fields; repeated fields become arrays) and
@@ -34,7 +30,7 @@ export function imageUpload(field) {
       if (err instanceof multer.MulterError) {
         const message =
           err.code === 'LIMIT_FILE_SIZE'
-            ? `Image must be at most ${MAX_MB} MB.`
+            ? 'Image must be at most 5 MB.'
             : `Invalid upload: ${err.message}`;
         return next(new BadRequestError(message));
       }
@@ -62,7 +58,7 @@ export function detectFileType(buffer) {
 }
 
 /**
- * Multipart form with several named files, each at most 4 MB, one file per field:
+ * Multipart form with several named files, each at most 5 MB, one file per field:
  *   fileUploads({ photo: { types: IMAGE_TYPES, label: 'Photo' },
  *                 idDocument: { types: [...IMAGE_TYPES, PDF_TYPE], label: 'ID document' } })
  * Sets `req.files.<field>` to the file (or leaves it undefined) and `req.body` to the text
@@ -92,7 +88,7 @@ export function fileUploads(spec) {
       if (err instanceof multer.MulterError) {
         const message =
           err.code === 'LIMIT_FILE_SIZE'
-            ? `Each file must be at most ${MAX_MB} MB.`
+            ? 'Each file must be at most 5 MB.'
             : `Invalid upload: ${err.message}`;
         return next(new BadRequestError(message));
       }

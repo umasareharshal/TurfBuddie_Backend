@@ -14,7 +14,6 @@ import {
 import { coachPlanRoutes, enrollmentRoutes } from '#src/modules/coaching/plans.routes.js';
 import { coachTrialRoutes, trialRoutes } from '#src/modules/coaching/trials.routes.js';
 import { healthRoutes } from '#src/modules/health/health.routes.js';
-import { jobRoutes } from '#src/modules/jobs/jobs.routes.js';
 import { loyaltyRoutes } from '#src/modules/loyalty/loyalty.routes.js';
 import { notificationRoutes } from '#src/modules/notifications/notifications.routes.js';
 import { orderRoutes } from '#src/modules/orders/orders.routes.js';
@@ -81,5 +80,3 @@ apiRouter.use('/payments', paymentPlatformRoutes);
 apiRouter.use('/webhook', webhookRoutes);
 apiRouter.use('/hellotick', whatsappRoutes);
 apiRouter.use('/v1', v1Routes);
-// Scheduled jobs (Vercel Cron / other schedulers), Bearer CRON_SECRET.
-apiRouter.use('/internal/jobs', jobRoutes);

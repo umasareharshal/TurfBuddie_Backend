@@ -1,4 +1,3 @@
-import { runInBackground } from '#src/core/background.js';
 import { runTransaction } from '#src/core/db/transaction.js';
 import {
   BadRequestError,
@@ -229,13 +228,11 @@ export const squadService = {
       playerUid = listing.userId;
       return squadViews.picked({ ...listing, ...patch }, now);
     });
-    runInBackground(
-      pushNotifications.send(
-        'squad_picked',
-        [{ uid: playerUid }],
-        squadPush.squad_picked(view, captain?.name),
-        { once: `squad_picked_${listingId}`, ref: { listingId } },
-      ),
+    void pushNotifications.send(
+      'squad_picked',
+      [{ uid: playerUid }],
+      squadPush.squad_picked(view, captain?.name),
+      { once: `squad_picked_${listingId}`, ref: { listingId } },
     );
     return view;
   },
@@ -286,24 +283,22 @@ export const squadService = {
       return { listing: squadViews.picked({ ...listing, ...patch }, now), pointsCredited: points };
     });
     // Not awaited: the captain's name is read after the answer.
-    runInBackground(
-      usersRepository
-        .findById(uid)
-        .catch(() => null)
-        .then((captain) =>
-          pushNotifications.send(
-            'squad_outcome',
-            [{ uid: playerUid }],
-            squadPush.squad_outcome(result.listing, {
-              outcome,
-              rating,
-              points: result.pointsCredited,
-              captainName: captain?.name,
-            }),
-            { once: `squad_outcome_${listingId}`, ref: { listingId } },
-          ),
+    void usersRepository
+      .findById(uid)
+      .catch(() => null)
+      .then((captain) =>
+        pushNotifications.send(
+          'squad_outcome',
+          [{ uid: playerUid }],
+          squadPush.squad_outcome(result.listing, {
+            outcome,
+            rating,
+            points: result.pointsCredited,
+            captainName: captain?.name,
+          }),
+          { once: `squad_outcome_${listingId}`, ref: { listingId } },
         ),
-    );
+      );
     return result;
   },
 };

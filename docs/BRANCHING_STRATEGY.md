@@ -137,9 +137,7 @@ git push origin v0.2.0
 
 Pushing the tag runs the **Release** workflow: it checks the tag matches `package.json` and is on
 `main`, runs lint and unit tests, and publishes a GitHub Release with notes generated from the
-merged PRs. Between the two it deploys the tagged commit to production on Vercel, once CI and
-Security have passed on it (see [CI_CD_WORKFLOW.md](CI_CD_WORKFLOW.md#deployment-vercel)).
-Tag right after merging: the release waits up to 20 minutes for the checks on `main`.
+merged PRs. Production deployment will hang off this workflow (phase 7).
 
 ## Hotfix workflow
 

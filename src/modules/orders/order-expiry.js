@@ -19,7 +19,6 @@
  * Every step is idempotent and transactional, so several server instances may sweep at once.
  */
 import { config } from '#src/config/index.js';
-import { runInBackground } from '#src/core/background.js';
 import { logger } from '#src/core/logger.js';
 
 import { captureRetryDue, orderLifecycle } from './order-lifecycle.js';
@@ -125,11 +124,9 @@ export const orderExpiry = {
     if (Date.now() - last < LAZY_THROTTLE_MS) return;
     lastLazySweep.set(key, Date.now());
     if (lastLazySweep.size > 5000) lastLazySweep.clear();
-    runInBackground(
-      orderExpiry
-        .sweep({ ...scope, log })
-        .catch((err) => log.warn({ err, ...scope }, 'Lazy order sweep failed')),
-    );
+    void orderExpiry
+      .sweep({ ...scope, log })
+      .catch((err) => log.warn({ err, ...scope }, 'Lazy order sweep failed'));
   },
 
   /** Lazy check for one order being read: expires / captures it when due, returns it fresh. */

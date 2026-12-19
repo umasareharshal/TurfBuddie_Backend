@@ -11,7 +11,6 @@
  * per payment, whether or not WhatsApp is on.
  */
 import { config } from '#src/config/index.js';
-import { runInBackground } from '#src/core/background.js';
 import { logger } from '#src/core/logger.js';
 import { ownersRepository } from '#src/modules/owners/owners.repository.js';
 import { turfsRepository } from '#src/modules/turfs/turfs.repository.js';
@@ -130,17 +129,15 @@ export const bookingNotifications = {
    *           tournamentId?: string, teamId?: string }} p
    */
   async tournamentRegistered(p, log = logger) {
-    runInBackground(
-      pushNotifications.send(
-        'tournament_registered',
-        [{ uid: p.userUid ?? null, phone: p.userUid ? null : (p.captainPhone ?? null) }],
-        tournamentPush.tournament_registered(p),
-        {
-          once: p.paymentId ? `tournament_registered_${p.paymentId}` : null,
-          ref: { tournamentId: p.tournamentId ?? null },
-          log,
-        },
-      ),
+    void pushNotifications.send(
+      'tournament_registered',
+      [{ uid: p.userUid ?? null, phone: p.userUid ? null : (p.captainPhone ?? null) }],
+      tournamentPush.tournament_registered(p),
+      {
+        once: p.paymentId ? `tournament_registered_${p.paymentId}` : null,
+        ref: { tournamentId: p.tournamentId ?? null },
+        log,
+      },
     );
     return safely(
       () =>
@@ -159,13 +156,11 @@ export const bookingNotifications = {
 
   /** @param {{ phone?: string, userUid?: string, name?: string, what: string, reason: string, amount: number, paymentId: string }} p */
   async refunded(p, log = logger) {
-    runInBackground(
-      pushNotifications.send(
-        'payment_refunded',
-        [{ uid: p.userUid ?? null, phone: p.userUid ? null : (p.phone ?? null) }],
-        refundPush(p),
-        { once: p.paymentId ? `refund_${p.paymentId}` : null, log },
-      ),
+    void pushNotifications.send(
+      'payment_refunded',
+      [{ uid: p.userUid ?? null, phone: p.userUid ? null : (p.phone ?? null) }],
+      refundPush(p),
+      { once: p.paymentId ? `refund_${p.paymentId}` : null, log },
     );
     return safely(
       async () => {
