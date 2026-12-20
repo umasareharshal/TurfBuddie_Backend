@@ -90,6 +90,7 @@ every setting that has a value, with these changes:
 | Key                                                             | Dev                                                                                                           | Prod                                       |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | `NODE_ENV`                                                      | `production` (dev runs production mode on DEV data)                                                           | `production`                               |
+| `DEPLOY_ENV`                                                    | `dev` (label shown by `/health` and in logs; changes no behaviour)                                            | `prod`                                     |
 | `FIREBASE_SERVICE_ACCOUNT_KEY`                                  | the whole content of `secrets/firebase-dev.json`                                                              | the whole content of the writable prod key |
 | `FIREBASE_SERVICE_ACCOUNT_PATH`                                 | **leave out**                                                                                                 | **leave out**                              |
 | `PORT`                                                          | leave out (the deploy sets `4000`)                                                                            | leave out                                  |
@@ -150,7 +151,8 @@ scans the image, then skips the deploy with a notice.
 1. Merge anything into `develop`, or run **Actions > Deploy > Run workflow** on `develop`.
 2. The run shows CI, Security, then **Build, scan and deploy (dev)**. The deploy step waits for
    Lightsail (about 5 to 10 minutes).
-3. Open `<DEV_URL>/health`: it answers `{"success":true,"data":{"status":"ok",...}}`.
+3. Open `<DEV_URL>/health`: it answers `{"success":true,"data":{"status":"ok","env":"production","deployment":"dev",...}}`.
+   `env` is the code mode (`NODE_ENV`, `production` on both services); `deployment` names the environment.
 4. When dev works, open the release PR `develop` → `main` and merge it (merge commit): prod
    deploys the same way.
 

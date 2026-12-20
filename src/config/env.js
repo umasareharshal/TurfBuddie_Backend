@@ -27,6 +27,13 @@ const envSchema = z
     NODE_ENV: z.enum(NODE_ENVS).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     API_PREFIX: z.string().startsWith('/').default('/api'),
+    // Name of the deployment (e.g. dev, prod), shown by /health and in JSON logs. A label only:
+    // behaviour follows NODE_ENV and the other settings. Empty = not shown.
+    DEPLOY_ENV: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{1,20}$/, 'lowercase letters, digits and dashes, at most 20')
+      .optional(),
     TRUST_PROXY: z.stringbool().default(false),
     CORS_ORIGINS: csv,
     LOG_LEVEL: z.enum(LOG_LEVELS).optional(),

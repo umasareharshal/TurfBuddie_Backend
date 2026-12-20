@@ -55,7 +55,14 @@ const textStream = {
 
 const options = {
   level: config.log.level,
-  base: config.log.format === 'json' ? { service: 'turf-backend', env: config.env } : null,
+  base:
+    config.log.format === 'json'
+      ? {
+          service: 'turf-backend',
+          env: config.env,
+          ...(config.deployEnv && { deployment: config.deployEnv }),
+        }
+      : null,
   redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
   ...(config.log.format === 'json' && {
     // Readable level names and ISO timestamps for log tools.
