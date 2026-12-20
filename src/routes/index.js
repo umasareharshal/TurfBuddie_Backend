@@ -43,6 +43,7 @@ export const apiRouter = Router();
 
 apiRouter.use('/health', healthRoutes);
 apiRouter.use('/auth', authRoutes);
+apiRouter.use('/account', accountRoutes);
 // Slot booking routes first (/turfs/:turfId/availability, POST /turfs/:turfId/bookings); the
 // older turf routes answer every other /turfs path.
 apiRouter.use('/turfs', turfSlotBookingRoutes);

@@ -6,6 +6,7 @@ import { getDb } from '#src/infrastructure/firebase.js';
  * See docs/db-schema.md for the fields of each collection.
  */
 export const COLLECTIONS = Object.freeze({
+  ACCOUNT_DELETION_REQUESTS: 'accountDeletionRequests', // new: user -> admin deletion requests
   ADMINS: 'admins',
   BANNERS: 'banners',
   CARTS: 'carts',

@@ -171,6 +171,18 @@ export const trialNotifications = {
     return status;
   },
 
+  /**
+   * The customer accepted the coach's new time: confirms it to the customer, with the same
+   * message as a new booking (the trial is booked at the new time; no extra template needed).
+   */
+  async rescheduleConfirmed(trial, log = logger) {
+    const [status] = await Promise.all([
+      send('trial_booked_customer', trial.customerPhone, trial, null, log),
+      push('trial_booked_customer', 'customer', trial, null, log),
+    ]);
+    return status;
+  },
+
   /** The customer rescheduled, cancelled or accepted a new time: tell the coach. */
   async changedForCoach(trial, what, log = logger) {
     const [status] = await Promise.all([

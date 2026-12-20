@@ -10,6 +10,7 @@ import { reasonBody } from './coaching.schema.js';
 import { TRIAL_STATUS } from './trial.model.js';
 import { adminTrialSlots, ownTrialSlots } from './trial-slots.service.js';
 import {
+  acceptProposalBody,
   adminRefundBody,
   adminTrialsQuery,
   availabilityBody,
@@ -238,17 +239,27 @@ trialRoutes.post(
   },
 );
 
+// POST /api/coaching/trials/:trialId/accept-proposal { proposedStart? }: confirmed at the
+// coach's new time (409 when the proposal changed meanwhile or the time is no longer free)
 trialRoutes.post(
   '/:trialId/accept-proposal',
   requireAuth(),
-  validate({ params: trialIdParams }),
+  validate({ params: trialIdParams, body: acceptProposalBody }, firstIssue),
   async (req, res) => {
     sendSuccess(res, {
-      trial: await trialsService.acceptProposal(req.auth.uid, req.params.trialId, req.log),
+      trial: await trialsService.acceptProposal(
+        req.auth.uid,
+        req.params.trialId,
+        req.log,
+        new Date(),
+        req.body,
+      ),
     });
   },
 );
 
+// POST /api/coaching/trials/:trialId/decline-proposal: cancelled; a paid trial is refunded in
+// full (refund.status "pending" -> "refunded" when Razorpay confirms; "failed" -> admin refund)
 trialRoutes.post(
   '/:trialId/decline-proposal',
   requireAuth(),
