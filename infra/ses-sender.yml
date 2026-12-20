@@ -19,10 +19,12 @@ Parameters:
       (turfbuddie.com) or one email address (noreply@turfbuddie.com)
 
 Resources:
-  SesSendersGroup:
-    Type: AWS::IAM::Group
+  # The permission sits on the user itself (an inline policy), not on an IAM group: the AWS
+  # Organization's service control policy denies iam:CreateGroup in this account.
+  SesSender:
+    Type: AWS::IAM::User
     Properties:
-      GroupName: turfbuddie-ses-senders
+      UserName: turfbuddie-ses-sender
       Policies:
         - PolicyName: ses-send-only
           PolicyDocument:
@@ -34,13 +36,6 @@ Resources:
                   - ses:SendEmail
                   - ses:SendRawEmail
                 Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SenderIdentity}
-
-  SesSender:
-    Type: AWS::IAM::User
-    Properties:
-      UserName: turfbuddie-ses-sender
-      Groups:
-        - !Ref SesSendersGroup
 
 Outputs:
   UserName:
