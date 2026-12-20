@@ -12,6 +12,16 @@ import { logger } from '#src/core/logger.js';
 
 let transporter;
 
+// Give up on the SMTP server after 10 s per step instead of nodemailer's defaults (up to 2
+// minutes): requests that send an email (coach application, approval, ...) await it, so a
+// blocked or slow server would otherwise keep the caller waiting.
+export const SMTP_TIMEOUTS = Object.freeze({
+  dnsTimeout: 10_000,
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 10_000,
+});
+
 function smtp() {
   const { host, port, user, password } = config.email.smtp;
   if (!host || !user || !password)
@@ -21,6 +31,7 @@ function smtp() {
     port,
     secure: port === 465,
     auth: { user, pass: password },
+    ...SMTP_TIMEOUTS,
   });
   return transporter;
 }
