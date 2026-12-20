@@ -77,6 +77,10 @@ export async function resolveIdentity(req, { checkRevoked = true } = {}) {
     return toIdentity(await getAdminAuth().verifyIdToken(token, checkRevoked));
   } catch (err) {
     const code = authErrorCode(err);
+    // Only Firebase token errors (auth/*) mean a bad token. Anything else (missing or invalid
+    // credentials, SDK init failure) is a server fault: rethrow so it answers 500 and is logged,
+    // instead of hiding behind "Invalid or expired token".
+    if (typeof code !== 'string' || !code.startsWith('auth/')) throw err;
     req.log?.debug({ code }, 'Rejected Firebase ID token');
     if (code === 'auth/user-disabled') throw new AccountDeactivatedError();
     if (code === 'auth/id-token-revoked') {
@@ -93,12 +97,16 @@ async function withLegacyOwnerRole(identity) {
   return owner ? { ...identity, role: 'owner', ownerClaimMissing: true } : identity;
 }
 
-/** Sets `req.auth` to the caller, or null for anonymous requests. Invalid tokens count as anonymous. */
+/**
+ * Sets `req.auth` to the caller, or null for anonymous requests. Invalid tokens count as
+ * anonymous; server faults (e.g. missing Firebase credentials) still fail the request.
+ */
 export function optionalAuth(options) {
   return async (req, _res, next) => {
     try {
       req.auth = await resolveIdentity(req, options);
-    } catch {
+    } catch (err) {
+      if (!(err instanceof UnauthorizedError || err instanceof AccountDeactivatedError)) throw err;
       req.auth = null;
     }
     next();
