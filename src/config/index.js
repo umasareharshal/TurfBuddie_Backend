@@ -35,6 +35,8 @@ export const config = Object.freeze({
   isDevelopment: env.NODE_ENV === 'development',
   isProduction: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
+  /** Deployment label (DEPLOY_ENV, e.g. 'dev' / 'prod'), or null. Never drives behaviour. */
+  deployEnv: env.DEPLOY_ENV ?? null,
 
   server: Object.freeze({
     port: env.PORT,
@@ -136,8 +138,10 @@ export const config = Object.freeze({
       port: env.SMTP_PORT,
       user: env.SMTP_USER,
       password: env.SMTP_PASSWORD,
-      from: env.SMTP_FROM ?? env.SMTP_USER,
     }),
+    /** Sender address, whatever the delivery. */
+    from: env.EMAIL_FROM ?? env.SMTP_FROM ?? env.SMTP_USER,
+    ses: Object.freeze({ region: env.SES_REGION }),
     fromName: env.EMAIL_FROM_NAME,
     replyTo: env.EMAIL_REPLY_TO,
   }),

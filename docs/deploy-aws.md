@@ -90,6 +90,7 @@ every setting that has a value, with these changes:
 | Key                                                             | Dev                                                                                                           | Prod                                       |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | `NODE_ENV`                                                      | `production` (dev runs production mode on DEV data)                                                           | `production`                               |
+| `DEPLOY_ENV`                                                    | `dev` (label shown by `/health` and in logs; changes no behaviour)                                            | `prod`                                     |
 | `FIREBASE_SERVICE_ACCOUNT_KEY`                                  | the whole content of `secrets/firebase-dev.json`                                                              | the whole content of the writable prod key |
 | `FIREBASE_SERVICE_ACCOUNT_PATH`                                 | **leave out**                                                                                                 | **leave out**                              |
 | `PORT`                                                          | leave out (the deploy sets `4000`)                                                                            | leave out                                  |
@@ -115,6 +116,8 @@ delete the downloaded file. Never commit it and never use it on a laptop.
    `infra/github-deploy-roles.yml` from the repository > **Next**.
 3. **Stack name:** `turfbuddie-github-deploy`. Parameters:
    - `GitHubRepository`: `umasareharshal/TurfBuddie_Backend` (the default)
+   - `GitHubRepositoryWithIds`: `umasareharshal@359440597/TurfBuddie_Backend@1500841957` (the
+     default: GitHub's sign-in token names the repository with its owner and repository ids)
    - `CreateOidcProvider`: `true`, unless **IAM > Identity providers** already lists
      `token.actions.githubusercontent.com` (then `false`)
 4. **Next**, **Next**, tick **I acknowledge that AWS CloudFormation might create IAM resources
@@ -148,7 +151,8 @@ scans the image, then skips the deploy with a notice.
 1. Merge anything into `develop`, or run **Actions > Deploy > Run workflow** on `develop`.
 2. The run shows CI, Security, then **Build, scan and deploy (dev)**. The deploy step waits for
    Lightsail (about 5 to 10 minutes).
-3. Open `<DEV_URL>/health`: it answers `{"success":true,"data":{"status":"ok",...}}`.
+3. Open `<DEV_URL>/health`: it answers `{"success":true,"data":{"status":"ok","env":"production","deployment":"dev",...}}`.
+   `env` is the code mode (`NODE_ENV`, `production` on both services); `deployment` names the environment.
 4. When dev works, open the release PR `develop` → `main` and merge it (merge commit): prod
    deploys the same way.
 
@@ -162,6 +166,68 @@ scans the image, then skips the deploy with a notice.
 
 Razorpay events and secret: see the README (Razorpay webhook). Use the same
 `RAZORPAY_WEBHOOK_SECRET` as in that service's settings.
+
+## Email: Amazon SES
+
+Lightsail blocks outgoing SMTP connections (ports 587 and 465 time out), so the deployed app sends
+email through **Amazon SES over HTTPS** (`EMAIL_DELIVERY=ses`). Email content is unchanged; only
+the route differs. SES costs about $0.10 per 1,000 emails, billed per email sent (no monthly fee).
+
+### 1. Verify the sender (SES console, region Mumbai)
+
+1. AWS console, region **Asia Pacific (Mumbai)** > search **Amazon Simple Email Service** >
+   **Identities** > **Create identity**.
+2. Either:
+   - **Domain** (recommended): enter the domain (for example `turfbuddie.com`), keep **Easy
+     DKIM** (RSA 2048) on, **Create identity**. SES shows 3 **CNAME** records: add them where the
+     domain's DNS is managed. The identity becomes **Verified** within minutes to hours. Emails can
+     then come from any address at the domain, such as `noreply@turfbuddie.com`.
+   - **Email address**: enter one address, **Create identity**, then click the link SES emails to
+     it. Simpler, but mail sent from a Gmail address through SES is more likely to land in spam.
+
+### 2. Request production access
+
+New accounts are in the SES **sandbox**: they can send only to verified addresses, 200 a day.
+SES > **Account dashboard** > **Request production access**: mail type **Transactional**, website
+URL, and a short description (booking confirmations, split-payment invitations, coach application
+emails; recipients are the app's users; bounces and complaints are handled). AWS usually answers
+within a day. Until then, verify the addresses you test with (step 1, **Email address**).
+
+### 3. Create the sending user (CloudFormation)
+
+1. CloudFormation (Mumbai) > **Create stack** > **With new resources** > **Upload a template
+   file** > `infra/ses-sender.yml`.
+2. Stack name `turfbuddie-ses-sender`; parameter `SenderIdentity` = the identity exactly as SES
+   lists it (`turfbuddie.com`, or the email address).
+3. Next, Next, tick the IAM acknowledgement, **Submit**, wait for **CREATE_COMPLETE**.
+4. IAM > **Users** > `turfbuddie-ses-sender` > **Security credentials** > **Create access key** >
+   use case **Application running outside AWS** > **Create access key**. Copy the **Access key**
+   and **Secret access key** now: the secret is shown only once. Do not save them in a file.
+
+The user can only send email from that identity: it cannot read, change or create anything else.
+
+### 4. Lightsail settings
+
+Lightsail > service > **Deployments** > **Modify your deployment**, then **Save and deploy**:
+
+| Key                     | Value                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `EMAIL_DELIVERY`        | `ses`                                                                                              |
+| `EMAIL_FROM`            | the sender, e.g. `noreply@turfbuddie.com` (must be the verified address or at the verified domain) |
+| `AWS_ACCESS_KEY_ID`     | access key from step 3                                                                             |
+| `AWS_SECRET_ACCESS_KEY` | secret access key from step 3                                                                      |
+| `SES_REGION`            | leave out (`ap-south-1` by default)                                                                |
+
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` are no longer used and can be
+removed. In production the app refuses to start with `EMAIL_DELIVERY=ses` and a missing key or
+sender. To rotate the key: create a second access key, update Lightsail, then delete the old one.
+
+### Check
+
+Submit a coach application (or any flow that emails) and look for the email. Errors appear in
+Lightsail > **Logs** (`Coach email could not be sent`); common ones: `Email address is not
+verified` (sandbox: verify the recipient, or wait for production access) and `not authorized to
+perform: ses:SendEmail` (`EMAIL_FROM` is not at the identity given to the stack).
 
 ## Day-to-day
 
@@ -177,15 +243,15 @@ Razorpay events and secret: see the README (Razorpay webhook). Use the same
 
 ## When a deploy fails
 
-| Message in the workflow                                   | Fix                                                                                                                                                               |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Deploy skipped`                                          | Set the repository variables (step 4).                                                                                                                            |
-| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN variable is wrong, or the run is not on `develop` / `main` (only those branches may deploy).                                                         |
-| `not authorized to perform: lightsail:...`                | The service lacks the tag `turfbuddie-env` = `dev` / `prod` (Lightsail > service > Tags).                                                                         |
-| `No deployment yet`                                       | Create the first (placeholder) deployment with the settings (step 2).                                                                                             |
-| `Service busy`                                            | Someone is deploying from the console; wait until the service is Running and re-run.                                                                              |
-| `Deployment failed`                                       | The container did not answer `/health`. Lightsail > service > **Logs**: usually a missing or wrong setting (`Invalid environment configuration`). Fix it, re-run. |
-| `Report and gate (image)` fails                           | A HIGH/CRITICAL vulnerability in the image. The job summary names the package and fixed version; see [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md).  |
+| Message in the workflow                                   | Fix                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Deploy skipped`                                          | Set the repository variables (step 4).                                                                                                                                                                                                                                                |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN variable is wrong, the run is not on `develop` / `main`, or GitHub's subject does not match the role. CloudTrail > Event history > `AssumeRoleWithWebIdentity` shows the subject GitHub sent (`userName`); it must match a `sub` value in the role's trust relationship. |
+| `not authorized to perform: lightsail:...`                | The service lacks the tag `turfbuddie-env` = `dev` / `prod` (Lightsail > service > Tags).                                                                                                                                                                                             |
+| `No deployment yet`                                       | Create the first (placeholder) deployment with the settings (step 2).                                                                                                                                                                                                                 |
+| `Service busy`                                            | Someone is deploying from the console; wait until the service is Running and re-run.                                                                                                                                                                                                  |
+| `Deployment failed`                                       | The container did not answer `/health`. Lightsail > service > **Logs**: usually a missing or wrong setting (`Invalid environment configuration`). Fix it, re-run.                                                                                                                     |
+| `Report and gate (image)` fails                           | A HIGH/CRITICAL vulnerability in the image. The job summary names the package and fixed version; see [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md).                                                                                                                      |
 
 ## Notes and limits
 

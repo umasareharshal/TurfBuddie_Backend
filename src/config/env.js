@@ -27,6 +27,13 @@ const envSchema = z
     NODE_ENV: z.enum(NODE_ENVS).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     API_PREFIX: z.string().startsWith('/').default('/api'),
+    // Name of the deployment (e.g. dev, prod), shown by /health and in JSON logs. A label only:
+    // behaviour follows NODE_ENV and the other settings. Empty = not shown.
+    DEPLOY_ENV: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{1,20}$/, 'lowercase letters, digits and dashes, at most 20')
+      .optional(),
     TRUST_PROXY: z.stringbool().default(false),
     CORS_ORIGINS: csv,
     LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
@@ -114,13 +121,22 @@ const envSchema = z
     REFUND_STATUS_CHECK_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
     // Public web app URL, used in links sent by email (split payments).
     WEB_APP_URL: z.url().optional(),
-    // Email: smtp (send) | log (write emails to the server log; DEV only, refused in production).
-    EMAIL_DELIVERY: z.enum(['smtp', 'log']).default('smtp'),
+    // Email: smtp (an SMTP server) | ses (Amazon SES over HTTPS: for hosts that block SMTP ports,
+    // such as AWS Lightsail) | log (write emails to the server log; DEV only, refused in production).
+    EMAIL_DELIVERY: z.enum(['smtp', 'ses', 'log']).default('smtp'),
     SMTP_HOST: z.string().trim().optional(),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
     SMTP_USER: z.string().trim().optional(),
     SMTP_PASSWORD: z.string().optional(),
     SMTP_FROM: z.string().trim().optional(),
+    // Sender address for every delivery (SES: must be verified in SES). Default SMTP_FROM, then
+    // SMTP_USER.
+    EMAIL_FROM: z.email().optional(),
+    // EMAIL_DELIVERY=ses: SES region, and the credentials of an IAM user that may only send
+    // (infra/ses-sender.yml). The AWS SDK reads AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY itself.
+    SES_REGION: z.string().trim().default('ap-south-1'),
+    AWS_ACCESS_KEY_ID: z.string().trim().optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().trim().optional(),
     // Display name and reply-to for outgoing email ("TurfBuddie <bookings@...>").
     EMAIL_FROM_NAME: z.string().trim().default('TurfBuddie'),
     EMAIL_REPLY_TO: z.email().optional(),
@@ -338,6 +354,24 @@ const envSchema = z
         path: ['EMAIL_DELIVERY'],
         message: 'EMAIL_DELIVERY=log is not allowed in production',
       });
+    }
+    if (env.EMAIL_DELIVERY === 'ses') {
+      for (const key of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required in production with EMAIL_DELIVERY=ses`,
+          });
+        }
+      }
+      if (!env.EMAIL_FROM && !env.SMTP_FROM) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_FROM'],
+          message: 'EMAIL_FROM (an address verified in SES) is required with EMAIL_DELIVERY=ses',
+        });
+      }
     }
     if (env.PUSH_DELIVERY === 'log') {
       ctx.addIssue({
