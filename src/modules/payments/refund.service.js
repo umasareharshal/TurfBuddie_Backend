@@ -15,6 +15,8 @@ import { runTransaction } from '#src/core/db/transaction.js';
 import { BadRequestError, NotFoundError } from '#src/core/errors/index.js';
 import { logger } from '#src/core/logger.js';
 
+import { roleNotifications } from '#src/modules/notifications/role-notifications.js';
+
 import { getGateway } from './gateways/index.js';
 import { ledgerRepository, refundEntries } from './ledger.repository.js';
 import {
@@ -44,6 +46,20 @@ export function refundableBalance(payment) {
     .filter((r) => r.gatewayPaymentId === payment.gatewayPaymentId && isCountedRefund(r))
     .reduce((sum, r) => sum + r.amountPaise, 0);
   return payment.amountPaise - refunded;
+}
+
+/** The customer's "refund completed" push, once per refund (never awaited, never throws). */
+function notifyIfProcessed(payment, refund, log) {
+  if (refund?.status !== REFUND_STATUS.PROCESSED) return;
+  void roleNotifications.refundCompleted(
+    {
+      userUid: payment.userUid,
+      paymentId: payment.id,
+      refundId: refund.refundId,
+      amountPaise: refund.amountPaise,
+    },
+    log,
+  );
 }
 
 const openFlag = (refunds) => refunds.some((r) => OPEN_REFUND_STATUSES.includes(r.status));
@@ -263,8 +279,10 @@ export const refundService = {
     } else {
       log.info({ paymentId, refundId, status: after.status }, 'Refund sent to the gateway');
     }
-    if (done?.changed)
+    if (done?.changed) {
       await runHook(done.payment.purpose, 'onRefundUpdated', [done.payment, after, log], log);
+      notifyIfProcessed(done.payment, after, log);
+    }
     return after;
   },
 
@@ -338,6 +356,7 @@ export const refundService = {
     );
     if (done?.changed) {
       await runHook(done.payment.purpose, 'onRefundUpdated', [done.payment, done.refund, log], log);
+      notifyIfProcessed(done.payment, done.refund, log);
     }
     return { status: done?.refund?.status ?? 'ignored' };
   },

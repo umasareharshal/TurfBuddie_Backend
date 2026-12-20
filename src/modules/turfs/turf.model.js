@@ -28,6 +28,12 @@ const turfReadSchema = z.object({
   amenities: fields.stringArray(),
   coordinates: fields.string(),
   location: location(),
+  // Owner-editable listing details (PATCH /api/partners/me/turfs/:turfId).
+  description: fields.string(),
+  openHour: fields.number(), // first bookable hour (0-23), null: TURF_SCHEDULE_START_HOUR
+  closeHour: fields.number(), // hour bookings end (1-24, exclusive), null: TURF_SCHEDULE_END_HOUR
+  images: fields.stringArray(), // gallery URLs (imageurl stays the cover)
+  updatedBy: fields.string(),
   createdAt: fields.date(),
   updatedAt: fields.date(),
   // Not exposed: `timeSlots` (use bookingsRepository) and `hellotickApiKey` (a secret).
@@ -55,6 +61,11 @@ export const turfWriteSchema = z
     amenities: z.array(z.string()).optional(),
     coordinates: z.string().optional(),
     location: z.unknown().optional(), // GeoPoint
+    description: z.string().trim().max(2000).nullable().optional(),
+    openHour: z.number().int().min(0).max(23).nullable().optional(),
+    closeHour: z.number().int().min(1).max(24).nullable().optional(),
+    images: z.array(z.url()).max(10).optional(),
+    updatedBy: z.string().min(1).optional(),
   })
   .strict();
 

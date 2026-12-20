@@ -28,6 +28,10 @@ export const COLLECTIONS = Object.freeze({
   LOYALTY_POINTS: 'loyalty_points',
   LEDGER_ENTRIES: 'ledgerEntries',
   NOTIFICATION_DELIVERIES: 'notificationDeliveries', // new: one per order event x recipient x channel
+  // new: notificationInbox/{uid} { unreadCount }, items in its `items` subcollection (one per
+  // notification sent to that account: in-app list, read / unread)
+  NOTIFICATION_INBOX: 'notificationInbox',
+  ACCOUNT_DELETION_REQUESTS: 'accountDeletionRequests', // new: one per request
   ORDERS: 'orders', // new: Orders API (FULL / SPLIT payments)
   OWNERS: 'owners',
   PAYMENT_EVENTS: 'paymentEvents',
@@ -55,6 +59,7 @@ export const COLLECTIONS = Object.freeze({
 
 export const SUBCOLLECTIONS = Object.freeze({
   TOURNAMENT_TEAMS: 'teams',
+  NOTIFICATION_ITEMS: 'items', // notificationInbox/{uid}/items/{notificationId}
 });
 
 /** @returns {import('firebase-admin/firestore').CollectionReference} */

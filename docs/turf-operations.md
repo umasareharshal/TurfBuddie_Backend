@@ -23,6 +23,22 @@ only invisible to owners. The endpoints below read `Turfs.timeSlots`.
 Revenue is computed from the stored entries on each request (no separate counter), so it is
 always in step with the bookings.
 
+## Fixed: online bookings locked hours the owner saw as free (Dec 2026)
+
+Stored entries have `monthSlot` without a year (`"20 Dec"`). The owner / admin schedule and
+slot bookings inferred the year from when the entry was booked, but online checkout
+(`POST /api/orders`, its confirmation in the webhook), the cart, the public availability
+(`GET /api/turfs/:turfId/bookings`), the v1 API and the WhatsApp bot matched on day and month
+only. A booking from last December therefore locked the same hour this December for customers,
+while the owner's schedule showed it free (and could offline-book it). Every path now uses one
+rule, `isOnBookingDate` (`src/modules/bookings/booking-date.js`): an entry takes an hour only on
+the date it was booked for; entries without a booking date still count (safe side).
+
+`GET /api/partners/me/turfs` counted today's bookings from the slot-booking collection only, so
+paid online orders and offline bookings never showed in the owner's turf list. The counts now
+come from `Turfs.timeSlots` like the ledger: `today: { bookings, online, offline, slotsBooked,
+cancelled, revenue }` and `upcoming: { bookings, slotsBooked }`.
+
 ## Endpoints
 
 Owner paths are under `/api/partners/me` (also `/api/owners/me`); admin paths under `/api/admin`.
@@ -154,3 +170,37 @@ Turf paths: owner `…` = `/api/partners/me`, admin `…` = `/api/admin` (e.g.
 
 `TURF_SCHEDULE_START_HOUR` (default 6) and `TURF_SCHEDULE_END_HOUR` (default 23, exclusive): the
 hours the schedule lists. Hours booked outside them are listed too.
+
+## Owner profile and turf details
+
+Under `/api/partners/me` (also `/api/owners/me`), owner token (admins pass; an admin has no
+owner profile, so `/me/profile` is 404 for them). Another owner's turf answers 404.
+
+| Endpoint                        | What                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /me/profile`               | Name, email, mobile, address fields, gender, dob, photo, turf count                       |
+| `PATCH /me/profile`             | `{ name?, mobile?, area?, city?, state?, pincode?, gender?, dob? }`; `""` / `null` clears |
+| `PUT /me/profile/photo`         | multipart `photo` (JPEG / PNG / WebP, min 200 px, max 5 MB); the old photo is deleted     |
+| `GET /me/turfs`                 | The owner's turfs with today's and upcoming bookings (online + offline)                   |
+| `GET /me/turfs/:turfId`         | One turf: listing fields, price, hours, amenities, images, slots, booking counts          |
+| `PATCH /me/turfs/:turfId`       | Edit, below                                                                               |
+| `PUT /me/turfs/:turfId/image`   | multipart `image`: the cover (`imageurl`); the replaced cover is deleted                  |
+| `POST /me/turfs/:turfId/images` | multipart `image`: adds a gallery image (at most 10)                                      |
+
+`PATCH /me/turfs/:turfId` accepts `name`, `address`, `city`, `coordinates`, `description`,
+`price`, `availability` (label), `active`, `sport`, `formats`, `amenities`, `openHour` (0-23),
+`closeHour` (1-24, after `openHour`; both `null` = platform default), `imageurl` (https URL or
+`""`) and `images` (https URLs; removed ones that are our own Storage files are deleted). Email
+(login), owner, rating, "top turf" and the partner API key stay admin-only (400).
+
+Bookings are never touched: the update writes only these fields, in a transaction that reads
+the turf document every booking path also reads and writes, so an edit and a booking can't
+interleave. Existing bookings keep their hour and price (`notes` in the answer says so when the
+price changes); pausing a turf (`active: false`) stops new bookings and keeps upcoming ones.
+Narrowing the hours past an upcoming booking or hold answers **409** with
+`error.details.bookingsOutsideHours: [{ date, timeSlot, status }]` and changes nothing. The day
+schedule lists the turf's own hours when set (`turf.hours` in the schedule answer).
+
+Who is notified (push + in-app list): an owner's offline booking, disabled or enabled hours go
+to the admins (`ADMIN_NOTIFICATION_EVENTS`); an admin's go to the turf owner; a registered
+customer gets their offline booking. See [push-notifications.md](push-notifications.md).

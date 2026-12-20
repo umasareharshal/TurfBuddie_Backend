@@ -92,9 +92,15 @@ async function deliver(order, event, recipient, message, log) {
       pushProvider,
       () =>
         pushProvider.send({
-          to: { uid: recipient.uid, phone: recipient.phone, kind: recipient.kind ?? 'user' },
+          to: {
+            uid: recipient.uid,
+            phone: recipient.phone,
+            kind: recipient.kind ?? 'user',
+            role: recipient.role === 'owner' ? 'owner' : 'user',
+          },
           ...message.push,
           event,
+          ref: { orderId: order.id },
           log,
         }),
     ]);

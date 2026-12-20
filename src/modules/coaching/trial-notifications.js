@@ -130,7 +130,7 @@ async function send(event, phone, trial, extra, log) {
 async function coachAccount(coachId) {
   if (!coachId) return null;
   const coach = await coachesRepository.findById(coachId).catch(() => null);
-  return coach?.uid ? { uid: coach.uid } : null;
+  return coach?.uid ? { uid: coach.uid, role: 'coach' } : null;
 }
 
 /** Push to the customer ('customer') or the coach ('coach'). Never throws. */

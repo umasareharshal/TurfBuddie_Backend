@@ -31,7 +31,7 @@ async function sendOne(event, recipient, message, { once, ref, log }) {
     });
     if (!claim.claimed) return { recipient: key, status: 'duplicate', previous: claim.status };
   }
-  const result = await pushProvider.send({ to: recipient, ...message, event, log });
+  const result = await pushProvider.send({ to: recipient, ...message, event, ref, log });
   if (id) {
     await notificationDeliveriesRepository
       .complete(id, result)
@@ -43,7 +43,8 @@ async function sendOne(event, recipient, message, { once, ref, log }) {
 export const pushNotifications = {
   /**
    * @param {string} event
-   * @param {Array<{ uid?: string | null, phone?: string | null, kind?: 'user' | 'owner' } | null>} recipients
+   * @param {Array<{ uid?: string | null, phone?: string | null, kind?: 'user' | 'owner',
+   *                  role?: 'user' | 'owner' | 'coach' | 'admin' } | null>} recipients
    * @param {{ title: string, body: string, data?: Record<string, unknown> }} message
    * @param {{ once?: string | null, ref?: Record<string, unknown>, log?: object }} [options]
    * @returns {Promise<object[]>}

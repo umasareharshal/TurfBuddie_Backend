@@ -1,7 +1,10 @@
 /**
  * Finds the devices to push to for one person.
  *
- *   recipient = { uid?, phone?, kind?: 'user' | 'owner' }
+ *   recipient = { uid?, phone?, kind?: 'user' | 'owner', role? }
+ *
+ * kind picks where the app saved its token (owners/ for the owner app); role (user, owner,
+ * coach, admin) only labels the stored in-app notification (inbox.service.js).
  *
  * - No uid (a split teammate typed in by phone): the account with that phone, if any.
  * - The tokens the apps save on the profile at login: `users/{uid}.fcmToken(s)`, or
@@ -37,13 +40,18 @@ async function profileTokens(uid, kind, user) {
  * @returns {Promise<{ uid: string | null, tokens: string[],
  *   prune: (dead: string[]) => Promise<void> }>}
  */
-export async function resolvePushRecipient({ uid = null, phone = null, kind = 'user' } = {}) {
+export async function resolvePushRecipient(
+  { uid = null, phone = null, kind = 'user' } = {},
+  { withTokens = true } = {},
+) {
   let user = null;
   if (!uid && phone) {
     user = await usersRepository.findByPhone(phone);
     uid = user?.id ?? null;
   }
   if (!uid) return { uid: null, tokens: [], prune: async () => {} };
+  // Push switched off: only the account is needed (for the in-app notification list).
+  if (!withTokens) return { uid, tokens: [], prune: async () => {} };
 
   const [registered, profile] = await Promise.all([
     pushTokensRepository.listByUser(uid),

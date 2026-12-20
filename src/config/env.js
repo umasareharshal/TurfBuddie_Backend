@@ -201,6 +201,17 @@ const envSchema = z
     SPLIT_PAYMENT_REMINDER_MINUTES: z.coerce.number().int().min(0).max(120).default(10), // before the hold ends
     TOURNAMENT_REMINDER_HOURS: z.coerce.number().int().min(0).max(168).default(24), // before the start
     SQUAD_REPORT_REMINDER: z.stringbool().default(true), // captain: report the outcome after the game
+    // In-app notification list (GET /api/notifications): every push is also stored per account.
+    ENABLE_NOTIFICATION_INBOX: z.stringbool().default(true),
+    // Days a stored notification is kept (its `expireAt`, for a Firestore TTL policy); 0 = forever.
+    NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().min(0).max(3650).default(180),
+    // Owner-side events also sent to every admin (admins collection). Empty = none.
+    ADMIN_NOTIFICATION_EVENTS: csv.default([
+      'offline_booking_created',
+      'turf_slots_disabled',
+      'turf_slots_enabled',
+      'account_deletion_requested',
+    ]),
 
     // Loyalty points for a referral (balance and history always use the same numbers).
     REFERRAL_REFERRER_POINTS: z.coerce.number().int().min(0).default(100),
