@@ -22,6 +22,13 @@ Parameters:
     Default: umasareharshal/TurfBuddie_Backend
     AllowedPattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
     Description: owner/name of the GitHub repository allowed to deploy
+  GitHubRepositoryWithIds:
+    Type: String
+    Default: umasareharshal@359440597/TurfBuddie_Backend@1500841957
+    AllowedPattern: '[A-Za-z0-9_.-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+'
+    Description: >-
+      The same repository as GitHub now names it in its sign-in token: owner@ownerId/name@repoId
+      (immutable ids, so a renamed or re-created repository cannot deploy). See docs/deploy-aws.md
   CreateOidcProvider:
     Type: String
     Default: 'true'
@@ -55,7 +62,10 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:ref:refs/heads/develop
+                # Either form GitHub uses for the subject; a list means "any of these".
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubRepositoryWithIds}:ref:refs/heads/develop
+                  - !Sub repo:${GitHubRepository}:ref:refs/heads/develop
       Policies:
         - PolicyName: lightsail-deploy-dev
           PolicyDocument:
@@ -98,7 +108,10 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:ref:refs/heads/main
+                # Either form GitHub uses for the subject; a list means "any of these".
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubRepositoryWithIds}:ref:refs/heads/main
+                  - !Sub repo:${GitHubRepository}:ref:refs/heads/main
       Policies:
         - PolicyName: lightsail-deploy-prod
           PolicyDocument:
