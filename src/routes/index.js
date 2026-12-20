@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { accountRoutes, adminAccountRoutes } from '#src/modules/account/account.routes.js';
 import { adminRoutes } from '#src/modules/admin/admin.routes.js';
 import { authRoutes } from '#src/modules/auth/auth.routes.js';
 import { bannerAdminRoutes, bannerRoutes } from '#src/modules/banners/banners.routes.js';
@@ -42,6 +43,7 @@ export const apiRouter = Router();
 
 apiRouter.use('/health', healthRoutes);
 apiRouter.use('/auth', authRoutes);
+apiRouter.use('/account', accountRoutes);
 // Slot booking routes first (/turfs/:turfId/availability, POST /turfs/:turfId/bookings); the
 // older turf routes answer every other /turfs path.
 apiRouter.use('/turfs', turfSlotBookingRoutes);
@@ -65,6 +67,7 @@ apiRouter.use('/admin/coaches', coachAdminRoutes);
 apiRouter.use('/admin/coaching', coachingAdminRoutes);
 apiRouter.use('/admin/bookings', adminBookingRoutes);
 apiRouter.use('/admin/turfs', adminTurfRoutes);
+apiRouter.use('/admin/accounts', adminAccountRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/banners', bannerRoutes);
 apiRouter.use('/bookings', bookingRoutes);

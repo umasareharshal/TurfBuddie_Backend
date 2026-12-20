@@ -82,6 +82,25 @@ export const proposeBody = z
   })
   .strict();
 
+/**
+ * POST /api/coaching/trials/:trialId/accept-proposal { proposedStart? }: the proposal's
+ * `start.at` the customer saw (ISO); when the coach changed it meanwhile the API answers 409.
+ */
+export const acceptProposalBody = z.preprocess(
+  (v) => v ?? {},
+  z
+    .object({
+      proposedStart: z.preprocess(
+        (v) => (v === '' || v === null ? undefined : v),
+        z.iso
+          .datetime({ offset: true, error: 'proposedStart must be an ISO date-time' })
+          .transform((v) => new Date(v))
+          .optional(),
+      ),
+    })
+    .strict(),
+);
+
 export const trialIdParams = z.object({ trialId: z.string().trim().min(1).max(128) });
 export const coachTrialParams = z.object({ coachId: z.string().trim().min(1).max(128) });
 export const slotIdParams = z.object({ slotId: slotIdField });
