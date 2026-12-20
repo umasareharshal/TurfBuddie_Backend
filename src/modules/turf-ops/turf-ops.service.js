@@ -21,6 +21,7 @@ import {
   normalizeBooking,
 } from '#src/modules/bookings/booking.model.js';
 import { bookingsRepository } from '#src/modules/bookings/bookings.repository.js';
+import { roleNotifications } from '#src/modules/notifications/role-notifications.js';
 import { turfsRepository } from '#src/modules/turfs/turfs.repository.js';
 import { usersRepository } from '#src/modules/users/users.repository.js';
 import { toIndianMobileE164 } from '#src/modules/users/phone.js';
@@ -42,6 +43,19 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const round2 = (n) => Math.round(n * 100) / 100;
 const actorRole = (identity) => (identity.isAdmin ? 'admin' : 'owner');
+
+/**
+ * The hours a turf's day grid lists: its own `openHour` / `closeHour` (set by the owner), else
+ * TURF_SCHEDULE_START_HOUR / TURF_SCHEDULE_END_HOUR. Hours booked outside them still show.
+ */
+export function operatingHours(turf) {
+  const { scheduleStartHour, scheduleEndHour } = config.turfOps;
+  const open = Number.isInteger(turf?.openHour) ? turf.openHour : scheduleStartHour;
+  const close = Number.isInteger(turf?.closeHour) ? turf.closeHour : scheduleEndHour;
+  return close > open
+    ? { open, close, source: Number.isInteger(turf?.openHour) ? 'turf' : 'default' }
+    : { open: scheduleStartHour, close: scheduleEndHour, source: 'default' };
+}
 
 /** The turf, if the caller may manage it (another owner's turf reads as missing). */
 async function manageableTurf(identity, turfId, { tx } = {}) {
@@ -126,6 +140,15 @@ function conflictError(message, conflicts) {
   });
 }
 
+/** Turf and actor fields of a notification (role-notifications.js). */
+const turfContext = (turf, identity) => ({
+  turfId: turf.id,
+  turfName: turf.name ?? 'your turf',
+  ownerId: turf.ownerId ?? null,
+  actorRole: actorRole(identity),
+  actorUid: identity.uid,
+});
+
 function customerFromUser(user) {
   return {
     userUid: user.id,
@@ -139,9 +162,9 @@ export const turfOpsService = {
   /** The day grid: each hour available, booked, held (unpaid checkout) or disabled. */
   async schedule(identity, turfId, { date }, now = new Date()) {
     const turf = await manageableTurf(identity, turfId);
-    const { scheduleStartHour, scheduleEndHour } = config.turfOps;
+    const { open, close } = operatingHours(turf);
     const bookings = await bookingsRepository.listByTurf(turfId);
-    const grid = gridLabels(scheduleStartHour, scheduleEndHour);
+    const grid = gridLabels(open, close);
     const labels = [...grid, ...extraLabels(bookings, date, grid, now)].sort(
       (a, b) => startHour(a) - startHour(b),
     );
@@ -163,7 +186,13 @@ export const turfOpsService = {
     });
     const count = (state) => slots.filter((s) => s.status === state).length;
     return {
-      turf: { id: turf.id, name: turf.name ?? null, price, active: turf.active !== false },
+      turf: {
+        id: turf.id,
+        name: turf.name ?? null,
+        price,
+        active: turf.active !== false,
+        hours: { open, close },
+      },
       date,
       slots,
       counts: {
@@ -179,14 +208,14 @@ export const turfOpsService = {
    * Closes hours on a date (maintenance, unavailability). Free hours only: a booked or held
    * hour answers 409 and nothing changes. Hours already disabled are left as they are.
    */
-  async disable(identity, turfId, { date, timeSlots, reason }, now = new Date()) {
-    await manageableTurf(identity, turfId);
+  async disable(identity, turfId, { date, timeSlots, reason }, now = new Date(), log = undefined) {
+    const turf = await manageableTurf(identity, turfId);
     checkDate(date, now);
     const labels = hourLabels(timeSlots);
     checkNotEnded(date, labels, now);
     const { daySlot, monthSlot } = toSlotDate(date);
     const role = actorRole(identity);
-    return runTransaction(async (tx) => {
+    const result = await runTransaction(async (tx) => {
       const { states } = await readHours(turfId, date, labels, tx, now);
       const taken = [...states].filter(([, s]) =>
         [HOUR_STATE.BOOKED, HOUR_STATE.HELD].includes(s.state),
@@ -223,16 +252,22 @@ export const turfOpsService = {
         alreadyDisabled: labels.filter((l) => !toBlock.includes(l)),
       };
     });
+    void roleNotifications.slotsChanged(
+      'disabled',
+      { ...turfContext(turf, identity), date, timeSlots: result.disabled, reason: reason ?? null },
+      log,
+    );
+    return result;
   },
 
   /**
    * Opens disabled hours again. Only manual blocks are removed: a booked or held hour answers
    * 409 (a booking is never re-opened here) and nothing changes.
    */
-  async enable(identity, turfId, { date, timeSlots }, now = new Date()) {
-    await manageableTurf(identity, turfId);
+  async enable(identity, turfId, { date, timeSlots }, now = new Date(), log = undefined) {
+    const turf = await manageableTurf(identity, turfId);
     const labels = hourLabels(timeSlots);
-    return runTransaction(async (tx) => {
+    const result = await runTransaction(async (tx) => {
       const { states } = await readHours(turfId, date, labels, tx, now);
       const taken = [...states].filter(([, s]) =>
         [HOUR_STATE.BOOKED, HOUR_STATE.HELD].includes(s.state),
@@ -256,6 +291,12 @@ export const turfOpsService = {
       }
       return { date, enabled: toOpen, alreadyOpen: labels.filter((l) => !toOpen.includes(l)) };
     });
+    void roleNotifications.slotsChanged(
+      'enabled',
+      { ...turfContext(turf, identity), date, timeSlots: result.enabled },
+      log,
+    );
+    return result;
   },
 
   /**
@@ -263,7 +304,7 @@ export const turfOpsService = {
    * payment, or to be paid at the venue. Free hours only (409 otherwise), taken at once and
    * counted in revenue.
    */
-  async createOfflineBooking(identity, turfId, input, now = new Date()) {
+  async createOfflineBooking(identity, turfId, input, now = new Date(), log = undefined) {
     const turf = await manageableTurf(identity, turfId);
     const { date, customer, payment, notes } = input;
     checkDate(date, now);
@@ -327,6 +368,20 @@ export const turfOpsService = {
         { tx },
       );
     });
+
+    void roleNotifications.offlineBookingCreated(
+      {
+        ...turfContext(turf, identity),
+        bookingId,
+        date,
+        timeSlots: labels,
+        amount,
+        paymentStatus: paid ? 'paid' : 'pay_at_venue',
+        customerName: person.name,
+        customerUid: person.userUid,
+      },
+      log,
+    );
 
     return {
       booking: {

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 
 import { sendCreated, sendSuccess } from '#src/core/http/api-response.js';
 import { appCheck } from '#src/middlewares/app-check.js';
@@ -6,113 +7,87 @@ import { requireAdmin, requireAuth } from '#src/middlewares/auth.js';
 import { ipRateLimit } from '#src/middlewares/rate-limit.js';
 import { validate } from '#src/middlewares/validate.js';
 
-import { accountDeletionService } from './account-deletion.service.js';
-import {
-  accountUidParams,
-  deletionRequestBody,
-  deletionRequestsQuery,
-  processRequestBody,
-  reactivateBody,
-  rejectRequestBody,
-  requestIdParams,
-} from './account.schema.js';
+import { DELETION_STATUS, accountDeletionService } from './account-deletion.service.js';
 
 const firstIssue = { firstIssueMessage: true };
+const blank = (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
 
-// ---------------------------------------------------------------------------------------------
-// /api/account (any logged-in player or coach): their own account
-// ---------------------------------------------------------------------------------------------
+const requestBody = z
+  .object({ reason: z.preprocess(blank, z.string().trim().max(500).optional()) })
+  .strict();
 
+const listQuery = z.object({
+  status: z.preprocess(blank, z.enum(Object.values(DELETION_STATUS)).optional()),
+  limit: z.preprocess(blank, z.coerce.number().int().min(1).max(100).default(20)),
+  cursor: z.preprocess(blank, z.coerce.number().int().min(0).default(0)),
+});
+
+const decideBody = z
+  .object({
+    status: z.enum(
+      [DELETION_STATUS.APPROVED, DELETION_STATUS.REJECTED, DELETION_STATUS.COMPLETED],
+      {
+        error: 'status must be approved, rejected or completed',
+      },
+    ),
+    note: z.preprocess(blank, z.string().trim().max(500).optional()),
+  })
+  .strict();
+
+const uidParams = z.object({ uid: z.string().trim().min(1).max(128) });
+
+/**
+ * Mounted at /api/account (any logged-in account: player, owner, coach).
+ *   GET    /deletion-request   the caller's request (null when none)
+ *   POST   /deletion-request   { reason? }  ask for the account to be deleted
+ *   DELETE /deletion-request   withdraw a pending request
+ */
 export const accountRoutes = Router();
 
-accountRoutes.use(appCheck());
+accountRoutes.use(appCheck(), requireAuth());
 
-// POST /api/account/deletion-request { reason? } -> 201 { request } (200 when one is pending)
+accountRoutes.get('/deletion-request', async (req, res) => {
+  sendSuccess(res, await accountDeletionService.mine(req.auth));
+});
+
 accountRoutes.post(
   '/deletion-request',
-  ipRateLimit({ windowMs: 60_000, limit: 10 }),
-  requireAuth(),
-  validate({ body: deletionRequestBody }, firstIssue),
+  ipRateLimit({ windowMs: 60 * 60_000, limit: 10 }),
+  validate({ body: requestBody }, firstIssue),
   async (req, res) => {
-    const { created, request } = await accountDeletionService.request(req.auth, req.body, req.log);
-    if (created) sendCreated(res, { request });
-    else sendSuccess(res, { request });
+    sendCreated(res, await accountDeletionService.request(req.auth, req.body, req.log));
   },
 );
 
-// GET /api/account/deletion-request -> { request | null } (the latest one)
-accountRoutes.get('/deletion-request', requireAuth(), async (req, res) => {
-  sendSuccess(res, { request: await accountDeletionService.getOwn(req.auth.uid) });
+accountRoutes.delete('/deletion-request', async (req, res) => {
+  sendSuccess(res, await accountDeletionService.cancel(req.auth, req.log));
 });
 
-// POST /api/account/deletion-request/cancel -> { request } (withdraws the pending one)
-accountRoutes.post('/deletion-request/cancel', requireAuth(), async (req, res) => {
-  sendSuccess(res, { request: await accountDeletionService.cancelOwn(req.auth.uid, req.log) });
-});
+/**
+ * Mounted at /api/admin/account-deletions (admin).
+ *   GET   /?status=&limit=&cursor=   requests, newest first
+ *   PATCH /:uid  { status: approved | rejected | completed, note? }
+ */
+export const accountDeletionAdminRoutes = Router();
 
-// ---------------------------------------------------------------------------------------------
-// /api/admin/accounts (admin)
-// ---------------------------------------------------------------------------------------------
+accountDeletionAdminRoutes.use(appCheck(), requireAdmin());
 
-export const adminAccountRoutes = Router();
-
-adminAccountRoutes.use(appCheck(), requireAdmin());
-
-// GET /api/admin/accounts/deletion-requests?status=pending|processed|rejected|cancelled
-adminAccountRoutes.get(
-  '/deletion-requests',
-  validate({ query: deletionRequestsQuery }, firstIssue),
+accountDeletionAdminRoutes.get(
+  '/',
+  validate({ query: listQuery }, firstIssue),
   async (req, res) => {
-    const requests = await accountDeletionService.adminList(req.query.status);
-    sendSuccess(res, { requests }, 200, { count: requests.length });
+    const { requests, meta } = await accountDeletionService.list(req.query);
+    sendSuccess(res, { requests }, 200, meta);
   },
 );
 
-// GET /api/admin/accounts/deletion-requests/:requestId
-adminAccountRoutes.get(
-  '/deletion-requests/:requestId',
-  validate({ params: requestIdParams }),
-  async (req, res) => {
-    sendSuccess(res, { request: await accountDeletionService.adminGet(req.params.requestId) });
-  },
-);
-
-// POST /api/admin/accounts/deletion-requests/:requestId/process { note? }: deactivates the account
-adminAccountRoutes.post(
-  '/deletion-requests/:requestId/process',
-  validate({ params: requestIdParams, body: processRequestBody }, firstIssue),
+accountDeletionAdminRoutes.patch(
+  '/:uid',
+  validate({ params: uidParams, body: decideBody }, firstIssue),
   async (req, res) => {
     sendSuccess(
       res,
-      await accountDeletionService.process(req.params.requestId, req.auth.uid, req.body, req.log),
-    );
-  },
-);
-
-// POST /api/admin/accounts/deletion-requests/:requestId/reject { note }: keeps the account
-adminAccountRoutes.post(
-  '/deletion-requests/:requestId/reject',
-  validate({ params: requestIdParams, body: rejectRequestBody }, firstIssue),
-  async (req, res) => {
-    sendSuccess(res, {
-      request: await accountDeletionService.reject(
-        req.params.requestId,
-        req.auth.uid,
-        req.body,
-        req.log,
-      ),
-    });
-  },
-);
-
-// POST /api/admin/accounts/:uid/reactivate { note? }: undoes a deactivation
-adminAccountRoutes.post(
-  '/:uid/reactivate',
-  validate({ params: accountUidParams, body: reactivateBody }, firstIssue),
-  async (req, res) => {
-    sendSuccess(
-      res,
-      await accountDeletionService.reactivate(req.params.uid, req.auth.uid, req.body, req.log),
+      await accountDeletionService.decide(req.auth.uid, req.params.uid, req.body, req.log),
     );
   },
 );

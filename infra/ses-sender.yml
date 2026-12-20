@@ -1,0 +1,51 @@
+# Amazon SES sending user for the backend (EMAIL_DELIVERY=ses).
+# Upload once: AWS Console > CloudFormation > Create stack > Upload a template file.
+# Docs: docs/deploy-aws.md (Email: Amazon SES)
+#
+# Lightsail containers cannot use IAM roles, so the app signs SES requests with the access key of
+# this user. The user can do one thing: send email from the verified sender (SenderIdentity).
+# After the stack is created: IAM > Users > turfbuddie-ses-sender > Security credentials >
+# Create access key, and put the key in the Lightsail settings (AWS_ACCESS_KEY_ID /
+# AWS_SECRET_ACCESS_KEY). Never in GitHub or the repository.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: TurfBuddie backend - IAM user that may only send email through Amazon SES
+
+Parameters:
+  SenderIdentity:
+    Type: String
+    AllowedPattern: '[^\s/*]+'
+    Description: >-
+      The SES identity emails are sent from, exactly as listed in SES > Identities: a domain
+      (turfbuddie.com) or one email address (noreply@turfbuddie.com)
+
+Resources:
+  SesSendersGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: turfbuddie-ses-senders
+      Policies:
+        - PolicyName: ses-send-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: SendFromTheVerifiedSenderOnly
+                Effect: Allow
+                Action:
+                  - ses:SendEmail
+                  - ses:SendRawEmail
+                Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SenderIdentity}
+
+  SesSender:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: turfbuddie-ses-sender
+      Groups:
+        - !Ref SesSendersGroup
+
+Outputs:
+  UserName:
+    Description: Create the access key for this user (IAM > Users > Security credentials)
+    Value: !Ref SesSender
+  Region:
+    Description: SES_REGION for the app (the stack's region; the identity must be verified here)
+    Value: !Ref AWS::Region

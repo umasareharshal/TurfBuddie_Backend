@@ -12,6 +12,7 @@
 import { config } from '#src/config/index.js';
 import { logger } from '#src/core/logger.js';
 import { formatIst } from '#src/modules/coaching/trial-time.js';
+import { roleNotifications } from '#src/modules/notifications/role-notifications.js';
 import { ownersRepository } from '#src/modules/owners/owners.repository.js';
 import { sendWhatsAppTemplate, sendWhatsAppText } from '#src/modules/whatsapp/whatsapp-sender.js';
 
@@ -83,8 +84,9 @@ async function ownerPhone(ownerId) {
 }
 
 export const turfBookingNotifications = {
-  /** Booking confirmed: customer, owner and the TurfBuddie team numbers. */
+  /** Booking confirmed: customer, owner and the TurfBuddie team numbers (+ push, both apps). */
   async confirmed(booking, log = logger) {
+    const pushed = roleNotifications.turfBookingConfirmed(booking, log);
     const result = {
       customer: await send(
         'turf_booking_confirmed_customer',
@@ -106,12 +108,15 @@ export const turfBookingNotifications = {
       result.team.push(await send('turf_booking_confirmed_team', number, booking, null, log));
     }
     log.info({ turfBookingId: booking.id, ...result }, 'Turf booking confirmed notifications');
+    await pushed;
     return result;
   },
 
   /** Booking cancelled (by the owner, a cancelled date, or a payment that came too late). */
   async cancelled(booking, note, log = logger) {
+    const pushed = roleNotifications.turfBookingCancelled(booking, note, log);
     const status = await send('turf_booking_cancelled', booking.customerPhone, booking, note, log);
+    await pushed;
     log.info(
       { turfBookingId: booking.id, customer: status },
       'Turf booking cancelled notification',

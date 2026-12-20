@@ -10,7 +10,7 @@ import { validateWrite } from '#src/core/db/write-validation.js';
 import { NotFoundError } from '#src/core/errors/index.js';
 import { COLLECTIONS, collection } from '#src/infrastructure/collections.js';
 
-import { isOnSlotDate, toSlotDate } from './booking-date.js';
+import { isOnBookingDate, toIsoDay } from './booking-date.js';
 import { bookingWriteSchema, isActiveBlocking, normalizeBooking } from './booking.model.js';
 
 const turfRef = (turfId) => collection(COLLECTIONS.TURFS).doc(turfId);
@@ -21,10 +21,10 @@ async function readStoredSlots(turfId, tx) {
   return toArray(snap.data().timeSlots);
 }
 
-function requireSlotDate(date) {
-  const slotDate = toSlotDate(date);
-  if (!slotDate) throw new TypeError(`Invalid booking date: ${String(date)}`);
-  return slotDate;
+function requireDay(date) {
+  const day = toIsoDay(date);
+  if (!day) throw new TypeError(`Invalid booking date: ${String(date)}`);
+  return day;
 }
 
 export const bookingsRepository = {
@@ -35,15 +35,16 @@ export const bookingsRepository = {
   },
 
   /**
-   * Bookings of a turf on one date ("YYYY-MM-DD" or Date), matched on monthSlot like the
-   * existing code. `blockingOnly` keeps only bookings that make the slot unavailable right now
+   * Bookings of a turf on one date ("YYYY-MM-DD" or Date), matched on monthSlot with the year
+   * inferred from when each booking was made (isOnBookingDate: last year's "20 Dec" is not this
+   * year's). `blockingOnly` keeps only bookings that make the slot unavailable right now
    * (blocking status, expired holds excluded).
    */
   async listByTurfAndDate(turfId, date, { tx, blockingOnly = false } = {}) {
-    const slotDate = requireSlotDate(date);
+    const day = requireDay(date);
     const bookings = await bookingsRepository.listByTurf(turfId, { tx });
     return bookings.filter(
-      (b) => isOnSlotDate(b.monthSlot, slotDate) && (!blockingOnly || isActiveBlocking(b)),
+      (b) => isOnBookingDate(b, day) && (!blockingOnly || isActiveBlocking(b)),
     );
   },
 

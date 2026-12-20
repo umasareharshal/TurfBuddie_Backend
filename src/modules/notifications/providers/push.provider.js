@@ -13,6 +13,8 @@ import { config } from '#src/config/index.js';
 import { logger } from '#src/core/logger.js';
 import { getAdminMessaging } from '#src/infrastructure/firebase.js';
 
+import { inboxService, roleOf } from '../inbox.service.js';
+import { toDataPayload } from '../push-data.js';
 import { resolvePushRecipient } from '../push-recipients.js';
 
 /** FCM errors meaning the token will never work again. */
@@ -21,14 +23,7 @@ const DEAD_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
 ]);
 
-/** FCM data values must be strings; null / undefined are left out. */
-export function toDataPayload(data = {}) {
-  return Object.fromEntries(
-    Object.entries(data)
-      .filter(([, v]) => v !== null && v !== undefined)
-      .map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]),
-  );
-}
+export { toDataPayload };
 
 /** The FCM multicast message for these tokens. */
 export function buildFcmMessage(tokens, { title, body, data, event }) {
@@ -52,19 +47,34 @@ export const pushProvider = {
   },
 
   /**
-   * @param {{ to: { uid?: string | null, phone?: string | null, kind?: 'user' | 'owner' },
+   * Stores the notification in the recipient's in-app list (inbox.service.js), then pushes it
+   * to their devices. The stored id goes out as `data.notificationId`, so the app can mark it
+   * read when the push is opened. Stored even when the account has no device or push is off.
+   *
+   * @param {{ to: { uid?: string | null, phone?: string | null, kind?: 'user' | 'owner',
+   *                 role?: 'user' | 'owner' | 'coach' | 'admin' },
    *           title: string, body: string, data?: Record<string, unknown>, event: string,
-   *           log?: object }} message
+   *           ref?: Record<string, unknown>, log?: object }} message
    * @returns {Promise<import('./whatsapp.provider.js').ChannelResult & { devices?: number }>}
    */
-  async send({ to, title, body, data = {}, event, log = logger }) {
+  async send({ to, title, body, data = {}, event, ref = {}, log = logger }) {
     const off = pushProvider.unavailableReason();
-    if (off) return { status: 'skipped', reason: off };
+    const store = inboxService.stores(event);
+    if (off && !store) return { status: 'skipped', reason: off };
     try {
-      const recipient = await resolvePushRecipient(to ?? {});
+      const recipient = await resolvePushRecipient(to ?? {}, { withTokens: !off });
+      const notificationId = recipient.uid
+        ? await inboxService.record(
+            recipient.uid,
+            { role: roleOf(to ?? {}), event, title, body, data, ref },
+            { log },
+          )
+        : null;
+      if (off) return { status: 'skipped', reason: off };
       if (!recipient.uid) return { status: 'skipped', reason: 'no account' };
       if (!recipient.tokens.length) return { status: 'skipped', reason: 'no device' };
 
+      if (notificationId) data = { ...data, notificationId };
       const message = buildFcmMessage(recipient.tokens, { title, body, data, event });
       if (config.notifications.push.delivery === 'log') {
         log.info(

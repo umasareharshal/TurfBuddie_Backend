@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { accountRoutes, adminAccountRoutes } from '#src/modules/account/account.routes.js';
+import { accountDeletionAdminRoutes, accountRoutes } from '#src/modules/account/account.routes.js';
 import { adminRoutes } from '#src/modules/admin/admin.routes.js';
 import { authRoutes } from '#src/modules/auth/auth.routes.js';
 import { bannerAdminRoutes, bannerRoutes } from '#src/modules/banners/banners.routes.js';
@@ -61,13 +61,14 @@ apiRouter.use('/loyalty', loyaltyRoutes);
 apiRouter.use('/referrals', referralRoutes);
 apiRouter.use('/squad', squadRoutes);
 apiRouter.use('/notifications', notificationRoutes);
+apiRouter.use('/account', accountRoutes);
 // Before /admin: banner and coaching routes use the standard response format, not the legacy one.
 apiRouter.use('/admin/banners', bannerAdminRoutes);
 apiRouter.use('/admin/coaches', coachAdminRoutes);
 apiRouter.use('/admin/coaching', coachingAdminRoutes);
 apiRouter.use('/admin/bookings', adminBookingRoutes);
 apiRouter.use('/admin/turfs', adminTurfRoutes);
-apiRouter.use('/admin/accounts', adminAccountRoutes);
+apiRouter.use('/admin/account-deletions', accountDeletionAdminRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/banners', bannerRoutes);
 apiRouter.use('/bookings', bookingRoutes);

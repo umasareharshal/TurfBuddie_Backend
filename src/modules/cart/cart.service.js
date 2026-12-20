@@ -121,7 +121,7 @@ async function priceCart(userUid, cart, { strict, now, turf: knownTurf = null })
   // The player's own checkout hold is not "taken" for them.
   const ownHold = (b) => b.userUid === userUid && b.status === 'pending';
   const unavailableSlots = cart.timeSlots.filter((label) =>
-    slotTaken(bookings, cart.monthSlot, label, ownHold),
+    slotTaken(bookings, cart.monthSlot, label, ownHold, now),
   );
   const quote = discounts.quote(ctx, {
     slotPrice: turf.price,

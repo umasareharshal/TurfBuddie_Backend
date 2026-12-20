@@ -159,6 +159,62 @@ The TurfBuddie team alerts stay WhatsApp only.
 Registrations made before registrations had an owner have no account on them.
 For those, the push goes to the account with the captain's phone number, if there is one.
 
+### Turf owner, admin and account events
+
+| `type`                         | Who                                                         | When                                                         |
+| ------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `turf_booking_confirmed`       | The player                                                  | A slot booking (Partner App slots) is confirmed              |
+| `owner_turf_booking`           | The turf owner                                              | Same                                                         |
+| `turf_booking_cancelled`       | The player                                                  | Their slot booking was cancelled (with the refund started)   |
+| `owner_turf_booking_cancelled` | The turf owner                                              | The player cancelled a slot booking                          |
+| `offline_booking_created`      | The registered customer; the owner (admin booked) or admins | An offline booking was made                                  |
+| `turf_slots_disabled`          | The owner (an admin closed hours) or admins (the owner did) | Hours were closed                                            |
+| `turf_slots_enabled`           | Same                                                        | Hours were opened again                                      |
+| `refund_completed`             | The payer                                                   | Razorpay processed a refund (any purpose, and Orders shares) |
+| `account_deletion_requested`   | Every admin                                                 | An account asked to be deleted                               |
+| `account_deletion_status`      | The account holder                                          | Request received, approved, declined, completed, cancelled   |
+
+Admins are the accounts in the `admins` collection; which owner-side events they get is
+`ADMIN_NOTIFICATION_EVENTS`. Coach pushes (trials, plans) are stored with role `coach`.
+New `screen` values: `turf_booking`, `owner_schedule`, `bookings`, `account_deletion`,
+`admin_account_deletion`.
+
+## In-app notification list
+
+Every push is stored for its recipient before it is sent, whether or not the account has a
+device or push is switched off: `notificationInbox/{uid}/items/{id}` with `recipientRole`
+(`user | owner | coach | admin`), `type`, `title`, `body`, `screen`, `data`, `ref`, `read`,
+`readAt`, `createdAt` and `expireAt` (`NOTIFICATION_RETENTION_DAYS`; add a Firestore TTL policy
+on the `items` collection group's `expireAt` to delete old ones). `notificationInbox/{uid}`
+keeps `unreadCount`, changed in the same batch / transaction as the items. The push carries the
+stored id as `data.notificationId`, so the app can mark it read when it is opened. The test
+push is not stored. `ENABLE_NOTIFICATION_INBOX=false` stops storing.
+
+| Endpoint                              | What                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `GET /api/notifications`              | `?limit=1-100 (20)&cursor=&unread=true&role=user\|owner\|coach\|admin` |
+| `GET /api/notifications/unread-count` | `{ unreadCount }`                                                      |
+| `PATCH /api/notifications/:id/read`   | `{ read?: true \| false }` (no body = read)                            |
+| `POST /api/notifications/read-all`    | `{ role? }`: `{ updated, unreadCount }`                                |
+| `DELETE /api/notifications/:id`       | `{ deleted: true, unreadCount }`                                       |
+
+The list is newest first. `meta`: `{ limit, cursor, nextCursor, hasMore, unreadCount, total }`;
+pass `meta.nextCursor` as `cursor` for the next page. `total` is the number of notifications
+(unread ones with `unread=true`; `null` with a `role` filter). Filters are applied while reading
+(no composite index), at most 500 notifications per request: a filtered page may come back
+shorter than `limit` with `hasMore: true`; keep following `nextCursor`. Each account sees only
+its own notifications (another id answers 404).
+
+## Account deletion requests
+
+`POST /api/account/deletion-request { reason? }` (any logged-in account) records a `pending`
+request in `accountDeletionRequests/{uid}` and notifies the admins; `GET` shows it, `DELETE`
+withdraws a pending one. Admins: `GET /api/admin/account-deletions?status=&limit=&cursor=` and
+`PATCH /api/admin/account-deletions/:uid { status: approved | rejected | completed, note? }`
+(pending → approved / rejected, approved → completed / rejected). The account holder is told at
+every step. The data itself is deleted by an admin per the retention policy (bookings and
+payments are kept for accounting), who then marks the request completed.
+
 ## Who receives a push
 
 A push goes to every device of one account:

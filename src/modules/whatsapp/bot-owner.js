@@ -9,7 +9,7 @@
 import { Timestamp } from 'firebase-admin/firestore';
 
 import { runTransaction } from '#src/core/db/transaction.js';
-import { isOnSlotDate, toSlotDate } from '#src/modules/bookings/booking-date.js';
+import { isOnBookingDate, toSlotDate } from '#src/modules/bookings/booking-date.js';
 import {
   BOOKING_STATUS,
   PAYOUT_STATUS,
@@ -58,10 +58,7 @@ export const ownerContext = (owner, turf) => ({
 const isOwnerBlock = (b) =>
   b.status === BOOKING_STATUS.BLOCKED && !b.splitGroupId && !b.holdExpiresAt;
 
-const onDate = (date) => {
-  const slotDate = toSlotDate(date);
-  return (b) => isOnSlotDate(b.monthSlot, slotDate);
-};
+const onDate = (date) => (b) => isOnBookingDate(b, date);
 
 async function dayBookings(turfId, date, tx) {
   const all = await bookingsRepository.listByTurf(turfId, { tx });

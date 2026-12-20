@@ -636,7 +636,18 @@ On the hourly grid customers book (`Turfs.timeSlots`, labels like `"9 AM - 10 AM
 booked, held, disabled), disable and enable hours, create offline bookings (registered or
 walk-in, paid or pay at venue), and list bookings with revenue (online and offline). Every write
 checks and takes the hours in one transaction on the turf document online orders also write.
-See [docs/turf-operations.md](docs/turf-operations.md).
+Owners also view and edit their own profile (`/me/profile`, photo) and their turfs' details
+(`GET` / `PATCH /me/turfs/:turfId`: price, opening hours, amenities, status, cover and gallery
+images) without touching bookings. See [docs/turf-operations.md](docs/turf-operations.md).
+
+### Notifications list and account deletion
+
+Every push (any feature, any role: player, owner, coach, admin) is also stored in the
+recipient's in-app list: `GET /api/notifications?limit=&cursor=&unread=true&role=` (cursor
+pagination, unread count), `PATCH /api/notifications/:id/read`, `POST /api/notifications/read-all`,
+`DELETE /api/notifications/:id`. Accounts ask for deletion with `POST /api/account/deletion-request`;
+admins decide at `/api/admin/account-deletions`. See
+[docs/push-notifications.md](docs/push-notifications.md).
 
 ### Home-screen banners
 
@@ -894,19 +905,20 @@ the coach marks it. Ids are fixed: `g_<planId>_<date>_<HHmm>` (batch), `o_<enrol
   from the coach). The seat or slots are freed.
   Admins can cancel with their own refund amount for the current period.
 
-| Endpoint                                                                                           | Auth      | Purpose                                                                                                                      |
-| -------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/coaches/me/sessions?from=&to=`                                                           | Coach     | Sessions (default the next 7 days) with students and attendance                                                              |
-| `POST /api/coaches/me/sessions/:sessionId/attendance` `{ attendance: [{ enrollmentId, status }] }` | Coach     | Mark present / absent                                                                                                        |
-| `POST /api/coaches/me/sessions/:sessionId/missed` `{ reason? }`                                    | Coach     | Can't take it: make-up owed                                                                                                  |
-| `POST /api/coaches/me/leave` `{ from, to, reason? }`                                               | Coach     | Leave (at most 31 days)                                                                                                      |
-| `POST /api/coaches/me/makeups` `{ makeupFor, date, start }`; `POST .../makeups/:sessionId/cancel`  | Coach     | Schedule / cancel a make-up                                                                                                  |
-| `GET /api/coaching/enrollments/:id/sessions`                                                       | Logged in | The student's sessions (`present`, `absent`, `coach_missed`, `upcoming`, make-ups) and `stats` (attendance %, make-ups owed) |
-| `GET /api/coaching/enrollments/:id/cancel-preview`                                                 | Logged in | What cancelling now would refund                                                                                             |
-| `POST /api/coaching/enrollments/:id/cancel`                                                        | Logged in | Cancel (before payment, or an active plan)                                                                                   |
-| `POST /api/admin/coaching/enrollments/:id/cancel` `{ reason, refundAmount? }`                      | Admin     | Cancel; `refundAmount` overrides the rule for the current period                                                             |
-| `GET /api/admin/coaching/enrollments/:id/sessions`                                                 | Admin     | A student's sessions                                                                                                         |
-| `POST /api/admin/coaching/plan-payments/:id/refund` `{ offline? }`                                 | Admin     | Retry a failed refund, or record one made outside Razorpay                                                                   |
+| Endpoint                                                                                           | Auth      | Purpose                                                                                                                         |
+| -------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/coaches/me/sessions?from=&to=`                                                           | Coach     | Sessions (default the next 7 days) with students and attendance                                                                 |
+| `POST /api/coaches/me/sessions/:sessionId/attendance` `{ attendance: [{ enrollmentId, status }] }` | Coach     | Mark present / absent                                                                                                           |
+| `POST /api/coaches/me/sessions/:sessionId/missed` `{ reason? }`                                    | Coach     | Can't take it: make-up owed                                                                                                     |
+| `POST /api/coaches/me/leave` `{ from, to, reason? }`                                               | Coach     | Leave (at most 31 days)                                                                                                         |
+| `POST /api/coaches/me/makeups` `{ makeupFor, date, start }`; `POST .../makeups/:sessionId/cancel`  | Coach     | Schedule / cancel a make-up                                                                                                     |
+| `GET /api/coaching/enrollments/:id/sessions`                                                       | Logged in | The student's sessions (`present`, `absent`, `coach_missed`, `upcoming`, make-ups) and `stats` (attendance %, make-ups owed)    |
+| `GET /api/coaches/me/ledger?groupBy=day\|month&type=all\|trial\|plan&from=&to=&limit=&cursor=`     | Coach     | Ledger: trials + plan payments by India day / month, earnings, payouts and the profile (admin: `/api/admin/coaches/:id/ledger`) |
+| `GET /api/coaching/enrollments/:id/cancel-preview`                                                 | Logged in | What cancelling now would refund                                                                                                |
+| `POST /api/coaching/enrollments/:id/cancel`                                                        | Logged in | Cancel (before payment, or an active plan)                                                                                      |
+| `POST /api/admin/coaching/enrollments/:id/cancel` `{ reason, refundAmount? }`                      | Admin     | Cancel; `refundAmount` overrides the rule for the current period                                                                |
+| `GET /api/admin/coaching/enrollments/:id/sessions`                                                 | Admin     | A student's sessions                                                                                                            |
+| `POST /api/admin/coaching/plan-payments/:id/refund` `{ offline? }`                                 | Admin     | Retry a failed refund, or record one made outside Razorpay                                                                      |
 
 Plan settings (`PUT /api/admin/coaching/plan-settings`) also hold `cancelRefundPercent`,
 `cancelAttendanceBelowPercent`, `attendanceEditDays` and `makeupWindowDays`. New WhatsApp events:

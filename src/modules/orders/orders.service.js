@@ -803,7 +803,9 @@ async function openOrder(userUid, sel, input, log, now) {
     // An active hold of another order counts as taken: one reservation per slot at a time.
     const existing = await bookingsRepository.listByTurf(turf.id, { tx });
     const ctx = discountWanted ? await discounts.load({ ...loadInput, tx }) : null;
-    const taken = timeSlots.filter((label) => slotTaken(existing, sel.monthSlot, label));
+    const taken = timeSlots.filter((label) =>
+      slotTaken(existing, sel.monthSlot, label, undefined, now),
+    );
     if (taken.length) {
       throw new ConflictError(`Already booked: ${taken.join(', ')}`, { unavailableSlots: taken });
     }

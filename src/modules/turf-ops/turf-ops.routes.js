@@ -39,7 +39,13 @@ function turfOperations() {
     '/schedule/disable',
     validate({ params: turfParams, body: disableBody }, firstIssue),
     async (req, res) => {
-      const result = await turfOpsService.disable(req.auth, req.params.turfId, req.body);
+      const result = await turfOpsService.disable(
+        req.auth,
+        req.params.turfId,
+        req.body,
+        undefined,
+        req.log,
+      );
       req.log.info({ turfId: req.params.turfId, ...result }, 'Turf slots disabled');
       sendSuccess(res, result);
     },
@@ -49,7 +55,13 @@ function turfOperations() {
     '/schedule/enable',
     validate({ params: turfParams, body: enableBody }, firstIssue),
     async (req, res) => {
-      const result = await turfOpsService.enable(req.auth, req.params.turfId, req.body);
+      const result = await turfOpsService.enable(
+        req.auth,
+        req.params.turfId,
+        req.body,
+        undefined,
+        req.log,
+      );
       req.log.info({ turfId: req.params.turfId, ...result }, 'Turf slots enabled');
       sendSuccess(res, result);
     },
@@ -63,6 +75,8 @@ function turfOperations() {
         req.auth,
         req.params.turfId,
         req.body,
+        undefined,
+        req.log,
       );
       const { booking } = result;
       req.log.info(
