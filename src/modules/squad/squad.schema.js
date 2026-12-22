@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { DATE_RE, TIME_RE } from '#src/modules/coaching/trial-time.js';
 
+import { INVITE_STATUS } from './invite.model.js';
 import { OUTCOME, SQUAD_SKILL_LEVELS } from './listing.model.js';
 
 const dateField = z
@@ -60,3 +61,27 @@ export const outcomeBody = z
       .optional(),
   })
   .strict();
+
+/** POST /api/squad/listings/:listingId/invite (body optional): a short note to the player. */
+export const inviteBody = z
+  .object({ message: optionalText('Message', 200) })
+  .strict()
+  .default({});
+
+export const inviteIdParams = z.object({ inviteId: z.string().trim().min(1).max(260) });
+
+const inviteStatus = (fallback) =>
+  z.preprocess(
+    blank,
+    z
+      .enum([...Object.values(INVITE_STATUS), 'all'], {
+        error: `status must be one of ${[...Object.values(INVITE_STATUS), 'all'].join(', ')}`,
+      })
+      .default(fallback),
+  );
+
+/** GET /api/squad/invites/incoming?status= (default pending) */
+export const incomingInvitesQuery = z.object({ status: inviteStatus(INVITE_STATUS.PENDING) });
+
+/** GET /api/squad/invites/sent?status= (default all) */
+export const sentInvitesQuery = z.object({ status: inviteStatus('all') });

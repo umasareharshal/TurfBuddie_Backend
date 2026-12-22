@@ -1473,9 +1473,89 @@
             "url": "{{baseUrl}}/tournaments",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman Test Cup\",\n  \"sport\": \"cricket\",\n  \"venue\": \"Test Turf Alpha\",\n  \"description\": \"Tournament created from Postman for testing.\",\n  \"registrationFee\": 1500,\n  \"prizePool\": 5000,\n  \"maxTeams\": 8,\n  \"teamSize\": 7,\n  \"startDate\": \"2026-12-10\",\n  \"endDate\": \"2026-12-11\",\n  \"image\": \"https://example.com/banner.jpg\",\n  \"rules\": \"Standard rules apply.\",\n  \"org\": {\n    \"name\": \"TurfBuddie Sports Org\",\n    \"type\": \"sports_club\",\n    \"registrationNumber\": \"ORG-2026-001\",\n    \"contactEmail\": \"ops@turfbuddie.com\",\n    \"ytd\": {\n      \"fiscalYear\": \"2026\",\n      \"tournamentsHostedYtd\": 4,\n      \"teamsRegisteredYtd\": 32,\n      \"grossRevenueYtd\": 48000\n    }\n  }\n}"
-            }
+              "raw": "{\n  \"name\": \"Postman Test Cup\",\n  \"sport\": \"cricket\",\n  \"venue\": \"Test Turf Alpha\",\n  \"description\": \"Tournament created from Postman for testing.\",\n  \"registrationFee\": 1500,\n  \"prizePool\": 5000,\n  \"maxTeams\": 8,\n  \"teamSize\": 7,\n  \"startDate\": \"2026-12-10\",\n  \"endDate\": \"2026-12-11\",\n  \"image\": \"https://example.com/banner.jpg\",\n  \"rules\": \"Standard rules apply.\",\n  \"org\": {\n    \"name\": \"TurfBuddie Sports Org\",\n    \"type\": \"sports_club\",\n    \"registrationNumber\": \"ORG-2026-001\",\n    \"contactEmail\": \"ops@turfbuddie.com\",\n    \"ytd\": {\n      \"fiscalYear\": \"2026\",\n      \"tournamentsHostedYtd\": 4,\n      \"teamsRegisteredYtd\": 32,\n      \"grossRevenueYtd\": 48000\n    }\n  },\n  \"turfId\": \"{{turfId}}\"\n}"
+            },
+            "description": "turfId (optional): the turf it is played at. Its owner (Turfs.ownerId) is stored on the tournament and gets a push + in-app notification (owner_tournament_registration) for every paid team registration. Unknown turfId → 400. The public listing shows turfId, never ownerId."
           }
+        },
+        {
+          "name": "Link tournament to a turf (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('owner linked', () => pm.expect(pm.response.json().ownerLinked).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tournaments/{{tournamentId}}/turf",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"turfId\": \"{{turfId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "For tournaments created without turfId. From now on the turf owner is notified of every paid team registration (push + GET /api/notifications on the owner app, newest first). 400 unknown turf or missing turfId; 403 not admin; 404 no tournament."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tournaments/{{tournamentId}}/turf",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"turfId\": \"{{turfId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"tournamentId\": \"TOURNAMENT_ID\",\n  \"turfId\": \"TURF_ID\",\n  \"ownerLinked\": true\n}"
+            }
+          ]
         },
         {
           "name": "Register a team: registration + payment (user)",
@@ -1653,7 +1733,7 @@
     },
     {
       "name": "Fill My Squad",
-      "description": "Fill My Squad: find a player when your team is short. Standard response format; every request needs a logged-in user.\n\nTwo users: the PLAYER uses {{idToken}} (npm run dev:token, seeded test user with a name and phone). The CAPTAIN uses {{squadCaptainToken}}: npm run dev:token -- --uid testUserUid0000000000002 (any second DEV user works).\n\nRun 1 to 6 in order. The folder script sets {{squadDate}}, {{squadFrom}} and {{squadTo}} to today, from 30 minutes ago to 2 hours from now (India time), so the outcome can be reported straight away. Step 1 saves {{squadListingId}}.\n\nTo run the flow again: report the outcome first, or Remove the listing before it is picked (one open listing per sport).",
+      "description": "Fill My Squad: find a player when your team is short. Standard response format; every request needs a logged-in user.\n\nTwo users: the PLAYER uses {{idToken}} (npm run dev:token, seeded test user with a name and phone). The CAPTAIN uses {{squadCaptainToken}}: npm run dev:token -- --uid testUserUid0000000000002 (any second DEV user works).\n\nConsent and privacy: the captain INVITES a player; the player sees the invite inside the app (5. Incoming invites) and accepts or rejects it there, never from the push. The player's phone and WhatsApp are never returned while browsing or while an invite is pending / rejected / cancelled / expired: only after the player accepts (7. Sent invites, 8. Players I picked).\n\nRun 1 to 9 in order (6b instead of 6 to try a rejection). The folder script sets {{squadDate}}, {{squadFrom}} and {{squadTo}} to today, from 30 minutes ago to 2 hours from now (India time), so the outcome can be reported straight away. Step 1 saves {{squadListingId}}, step 4 {{squadInviteId}}.\n\nTo run the flow again: report the outcome first, or Remove the listing before an invite is accepted (one open listing per sport).",
       "event": [
         {
           "listen": "prerequest",
@@ -1749,17 +1829,22 @@
             },
             "method": "GET",
             "url": "{{baseUrl}}/squad/listings?sport=Football&city=Pune&date={{squadDate}}",
-            "description": "Open listings of other players, earliest first, with phone, whatsappLink and reliability { played, noShows, avgRating, ratingCount }. sport, city, date are optional and case-insensitive."
+            "description": "Open listings of other players, earliest first, with reliability { played, noShows, avgRating, ratingCount } and invite (the caller's own invite for that listing: { id, status } or null). NO phone / whatsapp / whatsappLink: contact is shared only after the player accepts an invite. sport, city, date are optional and case-insensitive."
           }
         },
         {
-          "name": "4. Pick the player (captain)",
+          "name": "4. Invite the player (captain)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+                "exec": [
+                  "pm.test('status 201 or 200', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const inv = pm.response.json().data?.invite;",
+                  "pm.test('no contact while pending', () => pm.expect(inv.player.phone).to.eql(null));",
+                  "if (inv) { pm.environment.set('squadInviteId', inv.id); console.log('squadInviteId saved:', inv.id); }"
+                ]
               }
             }
           ],
@@ -1775,12 +1860,284 @@
               ]
             },
             "method": "POST",
-            "url": "{{baseUrl}}/squad/listings/{{squadListingId}}/pick",
-            "description": "{ listing } with canReport. 409 when another captain picked first or the listing expired."
-          }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/squad/listings/{{squadListingId}}/invite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Need a goalkeeper for 7-a-side\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Body optional: { message? } (up to 200 characters, shown to the player).\n\n201 { invite, listing } for a new invite; 200 with the same invite when it is already pending (no second push). The listing stays open (other captains may invite too) until the player accepts one.\n\nPrivacy: invite.player.phone / whatsapp / whatsappLink are null and contactUnlocked is false until the player accepts.\n\nErrors: 400 own listing; 404 no listing; 409 player no longer available, already declined your invite, or already accepted it.\n\nThe player gets a squad_invite push (also in their notification list) that only points to Fill My Squad > Invites."
+          },
+          "response": [
+            {
+              "name": "201 Created (pending, contact hidden)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/squad/listings/{{squadListingId}}/invite",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Need a goalkeeper for 7-a-side\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"invite\": {\n      \"id\": \"LISTING_ID_CAPTAIN_UID\",\n      \"inviteId\": \"LISTING_ID_CAPTAIN_UID\",\n      \"listingId\": \"LISTING_ID\",\n      \"status\": \"pending\",\n      \"closedReason\": null,\n      \"message\": \"Need a goalkeeper for 7-a-side\",\n      \"sport\": \"Football\",\n      \"city\": \"Pune\",\n      \"area\": \"Baner\",\n      \"date\": \"2026-12-21\",\n      \"from\": \"18:00\",\n      \"to\": \"20:00\",\n      \"availableFrom\": \"2026-12-21T12:30:00.000Z\",\n      \"availableTo\": \"2026-12-21T14:30:00.000Z\",\n      \"skillLevel\": \"intermediate\",\n      \"createdAt\": \"2026-12-21T10:00:00.000Z\",\n      \"respondedAt\": null,\n      \"expiresAt\": \"2026-12-21T14:30:00.000Z\",\n      \"playerName\": \"Ravi\",\n      \"player\": {\n        \"name\": \"Ravi\",\n        \"phone\": null,\n        \"whatsapp\": null,\n        \"whatsappLink\": null\n      },\n      \"contactUnlocked\": false,\n      \"canCancel\": true\n    },\n    \"listing\": {\n      \"id\": \"LISTING_ID\",\n      \"name\": \"Ravi\",\n      \"sport\": \"Football\",\n      \"city\": \"Pune\",\n      \"area\": \"Baner\",\n      \"date\": \"2026-12-21\",\n      \"from\": \"18:00\",\n      \"to\": \"20:00\",\n      \"skillLevel\": \"intermediate\",\n      \"position\": \"Goalkeeper\",\n      \"note\": null,\n      \"reliability\": {\n        \"played\": 4,\n        \"noShows\": 0,\n        \"avgRating\": 4.5,\n        \"ratingCount\": 2\n      },\n      \"invite\": {\n        \"id\": \"LISTING_ID_CAPTAIN_UID\",\n        \"status\": \"pending\"\n      }\n    }\n  }\n}"
+            }
+          ]
         },
         {
-          "name": "5. Players I picked (captain)",
+          "name": "5. Incoming invites (player)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const invites = pm.response.json().data.invites;",
+                  "pm.test('invites array', () => pm.expect(invites).to.be.an('array'));",
+                  "if (invites[0]) pm.environment.set('squadInviteId', invites[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/squad/invites/incoming?status=pending",
+              "host": ["{{baseUrl}}"],
+              "path": ["squad", "invites", "incoming"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "description": "pending (default) | accepted | rejected | cancelled | expired | all"
+                }
+              ]
+            },
+            "description": "The Fill My Squad > Invites list of the logged-in player ({{idToken}}): invites captains sent them, newest first, with canAccept / canReject. Default status=pending; status=all for history. A pending invite whose game window passed reads as expired.\n\nNo phone number of anyone is returned here."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/squad/invites/incoming?status=pending",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["squad", "invites", "incoming"],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "pending",
+                      "description": "pending (default) | accepted | rejected | cancelled | expired | all"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"invites\": [\n      {\n        \"id\": \"LISTING_ID_CAPTAIN_UID\",\n        \"inviteId\": \"LISTING_ID_CAPTAIN_UID\",\n        \"listingId\": \"LISTING_ID\",\n        \"status\": \"pending\",\n        \"closedReason\": null,\n        \"message\": \"Need a goalkeeper for 7-a-side\",\n        \"sport\": \"Football\",\n        \"city\": \"Pune\",\n        \"area\": \"Baner\",\n        \"date\": \"2026-12-21\",\n        \"from\": \"18:00\",\n        \"to\": \"20:00\",\n        \"availableFrom\": \"2026-12-21T12:30:00.000Z\",\n        \"availableTo\": \"2026-12-21T14:30:00.000Z\",\n        \"skillLevel\": \"intermediate\",\n        \"createdAt\": \"2026-12-21T10:00:00.000Z\",\n        \"respondedAt\": null,\n        \"expiresAt\": \"2026-12-21T14:30:00.000Z\",\n        \"playerName\": \"Ravi\",\n        \"captain\": {\n          \"name\": \"Captain Amit\"\n        },\n        \"canAccept\": true,\n        \"canReject\": true\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "6. Accept invite (player)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('accepted', () => pm.expect(pm.response.json().data.invite.status).to.eql('accepted'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/squad/invites/{{squadInviteId}}/accept",
+            "description": "The invited player accepts, in one transaction: invite -> accepted, listing -> picked by that captain, every other pending invite for the listing -> expired (closedReason accepted_other). Only now does the captain get the player's phone and WhatsApp (7. Sent invites, 8. Players I picked). The captain gets a squad_invite_accepted push.\n\nRepeating it returns the accepted invite. 404 when the invite is not yours; 409 when it was already rejected / cancelled / expired or the listing is no longer open."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/squad/invites/{{squadInviteId}}/accept"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"invite\": {\n      \"id\": \"LISTING_ID_CAPTAIN_UID\",\n      \"inviteId\": \"LISTING_ID_CAPTAIN_UID\",\n      \"listingId\": \"LISTING_ID\",\n      \"status\": \"accepted\",\n      \"closedReason\": null,\n      \"message\": \"Need a goalkeeper for 7-a-side\",\n      \"sport\": \"Football\",\n      \"city\": \"Pune\",\n      \"area\": \"Baner\",\n      \"date\": \"2026-12-21\",\n      \"from\": \"18:00\",\n      \"to\": \"20:00\",\n      \"availableFrom\": \"2026-12-21T12:30:00.000Z\",\n      \"availableTo\": \"2026-12-21T14:30:00.000Z\",\n      \"skillLevel\": \"intermediate\",\n      \"createdAt\": \"2026-12-21T10:00:00.000Z\",\n      \"respondedAt\": \"2026-12-21T10:05:00.000Z\",\n      \"expiresAt\": \"2026-12-21T14:30:00.000Z\",\n      \"playerName\": \"Ravi\",\n      \"captain\": {\n        \"name\": \"Captain Amit\"\n      },\n      \"canAccept\": false,\n      \"canReject\": false\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "6b. Reject invite (player)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('rejected', () => pm.expect(pm.response.json().data.invite.status).to.eql('rejected'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/squad/invites/{{squadInviteId}}/reject",
+            "description": "Instead of 6. invite -> rejected; the listing stays open for other captains; the phone and WhatsApp stay hidden for good for this captain (who cannot invite again: 409). The captain gets a squad_invite_rejected push. 404 when not yours; 409 when no longer pending."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/squad/invites/{{squadInviteId}}/reject"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"invite\": {\n      \"id\": \"LISTING_ID_CAPTAIN_UID\",\n      \"inviteId\": \"LISTING_ID_CAPTAIN_UID\",\n      \"listingId\": \"LISTING_ID\",\n      \"status\": \"rejected\",\n      \"closedReason\": null,\n      \"message\": \"Need a goalkeeper for 7-a-side\",\n      \"sport\": \"Football\",\n      \"city\": \"Pune\",\n      \"area\": \"Baner\",\n      \"date\": \"2026-12-21\",\n      \"from\": \"18:00\",\n      \"to\": \"20:00\",\n      \"availableFrom\": \"2026-12-21T12:30:00.000Z\",\n      \"availableTo\": \"2026-12-21T14:30:00.000Z\",\n      \"skillLevel\": \"intermediate\",\n      \"createdAt\": \"2026-12-21T10:00:00.000Z\",\n      \"respondedAt\": \"2026-12-21T10:05:00.000Z\",\n      \"expiresAt\": \"2026-12-21T14:30:00.000Z\",\n      \"playerName\": \"Ravi\",\n      \"captain\": {\n        \"name\": \"Captain Amit\"\n      },\n      \"canAccept\": false,\n      \"canReject\": false\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "7. Sent invites (captain)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const invites = pm.response.json().data.invites;",
+                  "pm.test('contact only when accepted', () => invites.forEach((i) => { if (i.status !== 'accepted') pm.expect(i.player.phone).to.eql(null); }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{squadCaptainToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/squad/invites/sent",
+              "host": ["{{baseUrl}}"],
+              "path": ["squad", "invites", "sent"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "accepted",
+                  "description": "all (default) | pending | accepted | rejected | cancelled | expired",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Invites the captain sent, newest first (default status=all). player.phone / player.whatsapp / player.whatsappLink are filled ONLY when status is accepted (contactUnlocked: true); null otherwise. canCancel on pending ones."
+          },
+          "response": [
+            {
+              "name": "200 OK (accepted: contact unlocked)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/squad/invites/sent",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["squad", "invites", "sent"],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "accepted",
+                      "description": "all (default) | pending | accepted | rejected | cancelled | expired",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"invites\": [\n      {\n        \"id\": \"LISTING_ID_CAPTAIN_UID\",\n        \"inviteId\": \"LISTING_ID_CAPTAIN_UID\",\n        \"listingId\": \"LISTING_ID\",\n        \"status\": \"accepted\",\n        \"closedReason\": null,\n        \"message\": \"Need a goalkeeper for 7-a-side\",\n        \"sport\": \"Football\",\n        \"city\": \"Pune\",\n        \"area\": \"Baner\",\n        \"date\": \"2026-12-21\",\n        \"from\": \"18:00\",\n        \"to\": \"20:00\",\n        \"availableFrom\": \"2026-12-21T12:30:00.000Z\",\n        \"availableTo\": \"2026-12-21T14:30:00.000Z\",\n        \"skillLevel\": \"intermediate\",\n        \"createdAt\": \"2026-12-21T10:00:00.000Z\",\n        \"respondedAt\": \"2026-12-21T10:05:00.000Z\",\n        \"expiresAt\": \"2026-12-21T14:30:00.000Z\",\n        \"playerName\": \"Ravi\",\n        \"player\": {\n          \"name\": \"Ravi\",\n          \"phone\": \"+919876543210\",\n          \"whatsapp\": \"+919876543210\",\n          \"whatsappLink\": \"https://wa.me/919876543210\"\n        },\n        \"contactUnlocked\": true,\n        \"canCancel\": false\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "8. Players I picked (captain)",
           "event": [
             {
               "listen": "test",
@@ -1803,11 +2160,11 @@
             },
             "method": "GET",
             "url": "{{baseUrl}}/squad/listings/picked",
-            "description": "{ listings } with canReport: true once the start time has passed."
+            "description": "{ listings }: players who ACCEPTED this captain's invite, with phone, whatsapp, whatsappLink (unlocked by the acceptance) and canReport: true once the start time has passed."
           }
         },
         {
-          "name": "6. Report played + rating (captain)",
+          "name": "9. Report played + rating (captain)",
           "event": [
             {
               "listen": "test",
@@ -1843,11 +2200,11 @@
               "mode": "raw",
               "raw": "{\n  \"outcome\": \"played\",\n  \"rating\": 5\n}"
             },
-            "description": "{ listing, pointsCredited }. Credits SQUAD_PLAY_POINTS (10) to the player and updates their reliability. Once per listing, only by the captain who picked, after the start."
+            "description": "{ listing, pointsCredited }. Credits SQUAD_PLAY_POINTS (10) to the player and updates their reliability. Once per listing, only by the captain whose invite was accepted, after the start."
           }
         },
         {
-          "name": "6b. Report no-show (captain)",
+          "name": "9b. Report no-show (captain)",
           "event": [
             {
               "listen": "test",
@@ -1880,8 +2237,37 @@
               "mode": "raw",
               "raw": "{\n  \"outcome\": \"no_show\"\n}"
             },
-            "description": "Instead of 6. No points; counts as a no-show in the player's reliability. A rating is refused with no_show."
+            "description": "Instead of 9. No points; counts as a no-show in the player's reliability. A rating is refused with no_show."
           }
+        },
+        {
+          "name": "Cancel invite (captain)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{squadCaptainToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/squad/invites/{{squadInviteId}}",
+            "description": "The captain withdraws a pending invite: { invite } with status cancelled. They may invite the player again later. 404 when not their invite; 409 when no longer pending."
+          },
+          "response": []
         },
         {
           "name": "Remove my listing (player)",
@@ -1897,7 +2283,7 @@
           "request": {
             "method": "DELETE",
             "url": "{{baseUrl}}/squad/listings/{{squadListingId}}",
-            "description": "{ listing } with status closed. Only before a captain picks (409 after)."
+            "description": "{ listing } with status closed. Only before an invite is accepted (409 after). Pending invites for it become expired (closedReason listing_removed)."
           }
         },
         {
@@ -1928,11 +2314,40 @@
           }
         },
         {
+          "name": "Pick (deprecated alias of 4. Invite)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201 or 200', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{squadCaptainToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": "{{baseUrl}}/squad/listings/{{squadListingId}}/pick",
+            "description": "Old route kept for older apps. It no longer takes the player at once and no longer returns their phone: it sends an invite exactly like 4. Invite ({ invite, listing })."
+          }
+        },
+        {
           "name": "Errors",
           "description": "Requests that must fail, with the expected status.",
           "item": [
             {
-              "name": "Pick own listing → 400",
+              "name": "Invite own listing → 400",
               "event": [
                 {
                   "listen": "test",
@@ -1944,8 +2359,8 @@
               ],
               "request": {
                 "method": "POST",
-                "url": "{{baseUrl}}/squad/listings/{{squadListingId}}/pick",
-                "description": "The player tries to pick their own listing: \"You cannot pick yourself\"."
+                "url": "{{baseUrl}}/squad/listings/{{squadListingId}}/invite",
+                "description": "The player tries to invite themselves: \"You cannot invite yourself\"."
               }
             },
             {
@@ -2038,6 +2453,97 @@
                 },
                 "description": "\"Only rate a player who played\"."
               }
+            },
+            {
+              "name": "Accept someone else's invite → 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status 404', () => pm.response.to.have.status(404));"]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{squadCaptainToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/squad/invites/{{squadInviteId}}/accept",
+                "description": "Only the invited player can accept or reject; anyone else gets 404 \"Invite not found\" (ids cannot be probed)."
+              },
+              "response": []
+            },
+            {
+              "name": "Invite again after a rejection → 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status 409', () => pm.response.to.have.status(409));"]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{squadCaptainToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/squad/listings/{{squadListingId}}/invite",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "After 6b: \"This player declined your invite\"."
+              },
+              "response": []
+            },
+            {
+              "name": "Bad status filter → 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/squad/invites/incoming?status=maybe",
+                "description": "status must be pending, accepted, rejected, cancelled, expired or all."
+              },
+              "response": []
             }
           ]
         }
@@ -2126,7 +2632,7 @@
     },
     {
       "name": "Notifications list (all roles)",
-      "description": "Every push the account was sent (bookings, refunds, coaching, owner and admin events) is stored and listed here, newest first, with read / unread. Use the token of the side you test: idToken (player), ownerToken, coachToken or adminToken. Each push carries data.notificationId.",
+      "description": "Every push the account was sent is stored as its own document, notificationInbox/{uid}/items/{id} (uid = the token's uid), BEFORE it is pushed, and listed here latest first (createdAt descending). Each account only ever reads its own list.\n\nFields: id, type, recipientId, recipientRole (user | turf_owner | coach | turf_admin), role (stored name: user | owner | coach | admin), title, body, screen, data, metadata (ids the event is about), read / isRead, readAt, pushStatus (pending | sent | partial | failed | skipped), createdAt. Each push carries data.notificationId.\n\nQuery: limit 1-100 (20), cursor (meta.nextCursor), unreadOnly=true (alias unread=true), role (user | turf_owner | coach | turf_admin; owner / admin also accepted). meta: { limit, cursor, nextCursor, hasMore, unreadCount, total }.\n\nTokens: idToken (User), ownerToken (Turf Owner), adminToken (Turf Admin = platform admin), coachToken (Coach). Get them with npm run dev:token [-- --as owner|admin|coach].\n\nOnly pushes sent by a server running this inbox code are stored (the deployed develop build did not have it).",
       "item": [
         {
           "name": "List (page 1)",
@@ -2139,6 +2645,7 @@
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
                   "pm.test('has notifications array', () => pm.expect(body.data.notifications).to.be.an('array'));",
+                  "pm.test('latest first', () => { const l = body.data.notifications; for (let i = 1; i < l.length; i++) pm.expect(l[i - 1].createdAt >= l[i].createdAt).to.eql(true); });",
                   "if (body.meta.nextCursor) pm.environment.set(\"notificationCursor\", body.meta.nextCursor);",
                   "if (body.data.notifications[0]) pm.environment.set(\"notificationId\", body.data.notifications[0].id);"
                 ]
@@ -2158,7 +2665,7 @@
                   "value": "20"
                 },
                 {
-                  "key": "unread",
+                  "key": "unreadOnly",
                   "value": "true",
                   "disabled": true
                 },
@@ -2174,7 +2681,7 @@
                 }
               ]
             },
-            "description": "Query: limit 1-100 (20), cursor (meta.nextCursor of the previous page), unread=true, role=user|owner|coach|admin.\n\nmeta: { limit, cursor, nextCursor, hasMore, unreadCount, total } (total: all; unread ones with unread=true; null with role). Filtered pages may be shorter than limit with hasMore: true (at most 500 read per request): keep following nextCursor.",
+            "description": "All of the caller's notifications (every role), latest first. Query: limit 1-100 (20), cursor (meta.nextCursor of the previous page), unreadOnly=true, role=user|turf_owner|coach|turf_admin.\n\nmeta: { limit, cursor, nextCursor, hasMore, unreadCount, total } (total: all; unread ones with unreadOnly; null with role). Filtered pages may be shorter than limit with hasMore: true (at most 500 read per request): keep following nextCursor.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2202,7 +2709,7 @@
                       "value": "20"
                     },
                     {
-                      "key": "unread",
+                      "key": "unreadOnly",
                       "value": "true",
                       "disabled": true
                     },
@@ -2228,7 +2735,407 @@
                   "value": "application/json; charset=utf-8"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"Nf8kq2…\",\n        \"type\": \"owner_new_booking\",\n        \"role\": \"owner\",\n        \"title\": \"New booking: Balaji Turf\",\n        \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n        \"screen\": \"owner_booking\",\n        \"data\": {\n          \"screen\": \"owner_booking\",\n          \"orderId\": \"ORDER_ID\",\n          \"turfId\": \"TURF_ID\"\n        },\n        \"read\": false,\n        \"readAt\": null,\n        \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": \"Nf8kq2…\",\n    \"hasMore\": true,\n    \"unreadCount\": 4,\n    \"total\": 37\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"owner_KQNm9ljD_owner_new_booking_owner_push:OWNER_UID\",\n        \"type\": \"owner_new_booking\",\n        \"recipientId\": \"OWNER_UID\",\n        \"recipientRole\": \"turf_owner\",\n        \"role\": \"owner\",\n        \"title\": \"New booking: Balaji Turf\",\n        \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n        \"screen\": \"owner_booking\",\n        \"data\": {\n          \"screen\": \"owner_booking\",\n          \"orderId\": \"ORDER_ID\",\n          \"turfId\": \"TURF_ID\"\n        },\n        \"metadata\": {\n          \"orderId\": \"ORDER_ID\"\n        },\n        \"read\": false,\n        \"isRead\": false,\n        \"readAt\": null,\n        \"pushStatus\": \"sent\",\n        \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": \"owner_KQNm9ljD_owner_new_booking_owner_push:OWNER_UID\",\n    \"hasMore\": true,\n    \"unreadCount\": 4,\n    \"total\": 37\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List: User (player app)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('latest first', () => { const l = pm.response.json().data.notifications; for (let i = 1; i < l.length; i++) pm.expect(l[i - 1].createdAt >= l[i].createdAt).to.eql(true); });",
+                  "pm.test('only user notifications', () => pm.response.json().data.notifications.forEach((x) => pm.expect(x.recipientRole).to.eql('user')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?limit=20&role=user",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "role",
+                  "value": "user"
+                },
+                {
+                  "key": "unreadOnly",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{notificationCursor}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The player's notifications: bookings, split payments, refunds, trials, plans, Fill My Squad, tournament registration (tournament_registered), account deletion."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?limit=20&role=user",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "role",
+                      "value": "user"
+                    },
+                    {
+                      "key": "unreadOnly",
+                      "value": "true",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{notificationCursor}}",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"tournament_reg:REG_ID:user:USER_UID\",\n        \"type\": \"tournament_registered\",\n        \"recipientId\": \"USER_UID\",\n        \"recipientRole\": \"user\",\n        \"role\": \"user\",\n        \"title\": \"Test Strikers is registered! 🏆\",\n        \"body\": \"Pune Premier Cup. Fee paid ₹1,500.\",\n        \"screen\": \"tournament\",\n        \"data\": {\n          \"screen\": \"tournament\",\n          \"tournamentId\": \"TOURNAMENT_ID\",\n          \"teamId\": \"TEAM_ID\"\n        },\n        \"metadata\": {\n          \"tournamentId\": \"TOURNAMENT_ID\"\n        },\n        \"read\": false,\n        \"isRead\": false,\n        \"readAt\": null,\n        \"pushStatus\": \"sent\",\n        \"createdAt\": \"2026-12-21T09:40:00.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": null,\n    \"hasMore\": false,\n    \"unreadCount\": 1,\n    \"total\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List: Turf Owner (Partner App)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('latest first', () => { const l = pm.response.json().data.notifications; for (let i = 1; i < l.length; i++) pm.expect(l[i - 1].createdAt >= l[i].createdAt).to.eql(true); });",
+                  "pm.test('only turf_owner notifications', () => pm.response.json().data.notifications.forEach((x) => pm.expect(x.recipientRole).to.eql('turf_owner')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?limit=20&role=turf_owner",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "role",
+                  "value": "turf_owner"
+                },
+                {
+                  "key": "unreadOnly",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{notificationCursor}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The turf owner's notifications: owner_new_booking, owner_turf_booking, owner_turf_booking_cancelled, offline_booking_created and turf_slots_* (when an admin acted on their turf), owner_tournament_registration, account deletion."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?limit=20&role=turf_owner",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "role",
+                      "value": "turf_owner"
+                    },
+                    {
+                      "key": "unreadOnly",
+                      "value": "true",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{notificationCursor}}",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"tournament_reg:REG_ID:turf_owner:OWNER_UID\",\n        \"type\": \"owner_tournament_registration\",\n        \"recipientId\": \"OWNER_UID\",\n        \"recipientRole\": \"turf_owner\",\n        \"role\": \"owner\",\n        \"title\": \"New team for Pune Premier Cup\",\n        \"body\": \"Test Strikers (captain Cap) registered and paid ₹1,500. 3/8 teams.\",\n        \"screen\": \"owner_tournament\",\n        \"data\": {\n          \"screen\": \"owner_tournament\",\n          \"tournamentId\": \"TOURNAMENT_ID\",\n          \"teamId\": \"TEAM_ID\"\n        },\n        \"metadata\": {\n          \"tournamentId\": \"TOURNAMENT_ID\",\n          \"teamId\": \"TEAM_ID\"\n        },\n        \"read\": false,\n        \"isRead\": false,\n        \"readAt\": null,\n        \"pushStatus\": \"sent\",\n        \"createdAt\": \"2026-12-21T09:40:01.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": null,\n    \"hasMore\": false,\n    \"unreadCount\": 1,\n    \"total\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List: Turf Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('latest first', () => { const l = pm.response.json().data.notifications; for (let i = 1; i < l.length; i++) pm.expect(l[i - 1].createdAt >= l[i].createdAt).to.eql(true); });",
+                  "pm.test('only turf_admin notifications', () => pm.response.json().data.notifications.forEach((x) => pm.expect(x.recipientRole).to.eql('turf_admin')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?limit=20&role=turf_admin",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "role",
+                  "value": "turf_admin"
+                },
+                {
+                  "key": "unreadOnly",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{notificationCursor}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The platform admin's notifications: account_deletion_requested, offline_booking_created / turf_slots_* done by owners (ADMIN_NOTIFICATION_EVENTS)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?limit=20&role=turf_admin",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "role",
+                      "value": "turf_admin"
+                    },
+                    {
+                      "key": "unreadOnly",
+                      "value": "true",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{notificationCursor}}",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"account_deletion_requested_REQ_ID:ADMIN_UID\",\n        \"type\": \"account_deletion_requested\",\n        \"recipientId\": \"ADMIN_UID\",\n        \"recipientRole\": \"turf_admin\",\n        \"role\": \"admin\",\n        \"title\": \"Account deletion request\",\n        \"body\": \"Asha (user) asked to delete their account.\",\n        \"screen\": \"admin_account_deletion\",\n        \"data\": {\n          \"screen\": \"admin_account_deletion\",\n          \"requestId\": \"REQ_ID\"\n        },\n        \"metadata\": {\n          \"requestId\": \"REQ_ID\"\n        },\n        \"read\": false,\n        \"isRead\": false,\n        \"readAt\": null,\n        \"pushStatus\": \"skipped\",\n        \"createdAt\": \"2026-12-21T08:10:00.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": null,\n    \"hasMore\": false,\n    \"unreadCount\": 1,\n    \"total\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List: Coach",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('latest first', () => { const l = pm.response.json().data.notifications; for (let i = 1; i < l.length; i++) pm.expect(l[i - 1].createdAt >= l[i].createdAt).to.eql(true); });",
+                  "pm.test('only coach notifications', () => pm.response.json().data.notifications.forEach((x) => pm.expect(x.recipientRole).to.eql('coach')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{coachToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?limit=20&role=coach",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "role",
+                  "value": "coach"
+                },
+                {
+                  "key": "unreadOnly",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{notificationCursor}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The coach's notifications: trial_booked_coach, trial_changed_coach (rescheduled, cancelled, proposal accepted or declined), trial_reminder_coach, trial_outcome_reminder_coach, plan_new_student_coach, plan_student_left_coach."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?limit=20&role=coach",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "role",
+                      "value": "coach"
+                    },
+                    {
+                      "key": "unreadOnly",
+                      "value": "true",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{notificationCursor}}",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"Qm2x…\",\n        \"type\": \"trial_changed_coach\",\n        \"recipientId\": \"COACH_UID\",\n        \"recipientRole\": \"coach\",\n        \"role\": \"coach\",\n        \"title\": \"Trial update: Aarav\",\n        \"body\": \"The customer accepted your new time.\",\n        \"screen\": \"coach_trial\",\n        \"data\": {\n          \"screen\": \"coach_trial\",\n          \"trialId\": \"TRIAL_ID\"\n        },\n        \"metadata\": {\n          \"trialId\": \"TRIAL_ID\"\n        },\n        \"read\": false,\n        \"isRead\": false,\n        \"readAt\": null,\n        \"pushStatus\": \"sent\",\n        \"createdAt\": \"2026-12-21T07:00:00.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": null,\n    \"hasMore\": false,\n    \"unreadCount\": 1,\n    \"total\": null\n  }\n}"
             }
           ]
         },
@@ -2355,12 +3262,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/notifications?unread=true&limit=20",
+              "raw": "{{baseUrl}}/notifications?unreadOnly=true&limit=20",
               "host": ["{{baseUrl}}"],
               "path": ["notifications"],
               "query": [
                 {
-                  "key": "unread",
+                  "key": "unreadOnly",
                   "value": "true"
                 },
                 {
@@ -2369,7 +3276,7 @@
                 }
               ]
             },
-            "description": "Unread notifications; meta.total = unreadCount.",
+            "description": "unreadOnly=true (unread=true works too): only notifications with isRead false, latest first.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2491,7 +3398,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["notifications", "{{notificationId}}", "read"]
             },
-            "description": "No body = read. Another account's id → 404.",
+            "description": "No body = read: { notification } with read / isRead true and readAt, plus unreadCount. Another account's id → 404. Works for every role (use that role's token).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2524,7 +3431,7 @@
                   "value": "application/json; charset=utf-8"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notification\": {\n      \"id\": \"Nf8kq2…\",\n      \"type\": \"owner_new_booking\",\n      \"role\": \"owner\",\n      \"title\": \"New booking: Balaji Turf\",\n      \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n      \"screen\": \"owner_booking\",\n      \"data\": {\n        \"screen\": \"owner_booking\",\n        \"orderId\": \"ORDER_ID\",\n        \"turfId\": \"TURF_ID\"\n      },\n      \"read\": true,\n      \"readAt\": \"2026-12-20T09:40:00.000Z\",\n      \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n    },\n    \"unreadCount\": 3\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notification\": {\n      \"id\": \"Nf8kq2…\",\n      \"type\": \"owner_new_booking\",\n      \"recipientId\": \"OWNER_UID\",\n      \"recipientRole\": \"turf_owner\",\n      \"role\": \"owner\",\n      \"title\": \"New booking: Balaji Turf\",\n      \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n      \"screen\": \"owner_booking\",\n      \"data\": {\n        \"screen\": \"owner_booking\",\n        \"orderId\": \"ORDER_ID\",\n        \"turfId\": \"TURF_ID\"\n      },\n      \"metadata\": {\n        \"orderId\": \"ORDER_ID\"\n      },\n      \"read\": true,\n      \"isRead\": true,\n      \"readAt\": \"2026-12-20T09:40:00.000Z\",\n      \"pushStatus\": \"sent\",\n      \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n    },\n    \"unreadCount\": 3\n  }\n}"
             },
             {
               "name": "404 Notification not found",
@@ -2620,7 +3527,7 @@
                   "value": "application/json; charset=utf-8"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notification\": {\n      \"id\": \"Nf8kq2…\",\n      \"type\": \"owner_new_booking\",\n      \"role\": \"owner\",\n      \"title\": \"New booking: Balaji Turf\",\n      \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n      \"screen\": \"owner_booking\",\n      \"data\": {\n        \"screen\": \"owner_booking\",\n        \"orderId\": \"ORDER_ID\",\n        \"turfId\": \"TURF_ID\"\n      },\n      \"read\": false,\n      \"readAt\": null,\n      \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n    },\n    \"unreadCount\": 4\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notification\": {\n      \"id\": \"Nf8kq2…\",\n      \"type\": \"owner_new_booking\",\n      \"recipientId\": \"OWNER_UID\",\n      \"recipientRole\": \"turf_owner\",\n      \"role\": \"owner\",\n      \"title\": \"New booking: Balaji Turf\",\n      \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n      \"screen\": \"owner_booking\",\n      \"data\": {\n        \"screen\": \"owner_booking\",\n        \"orderId\": \"ORDER_ID\",\n        \"turfId\": \"TURF_ID\"\n      },\n      \"metadata\": {\n        \"orderId\": \"ORDER_ID\"\n      },\n      \"read\": false,\n      \"isRead\": false,\n      \"readAt\": null,\n      \"pushStatus\": \"sent\",\n      \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n    },\n    \"unreadCount\": 4\n  }\n}"
             }
           ]
         },
@@ -2652,7 +3559,7 @@
               "mode": "raw",
               "raw": "{\n  \"role\": \"user\"\n}"
             },
-            "description": "Every unread notification (optionally of one role) → read. { updated, unreadCount }.",
+            "description": "Body optional: { role? } (user | turf_owner | coach | turf_admin) to mark only that side. { updated, unreadCount }.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2773,6 +3680,149 @@
                 }
               ],
               "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Notification not found\",\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tournament registration → User and Turf Owner inboxes",
+          "description": "Run after a paid team registration (Tournaments > Register a team, pay in Razorpay Test Checkout, Payment status = fulfilled) on a tournament linked to a turf (Create tournament with turfId, or Link tournament to a turf). The registration stores TWO separate documents, each once however often verify / webhook run:\n- tournament_reg:{registrationId}:user:{userUid} for the player (idToken)\n- tournament_reg:{registrationId}:turf_owner:{ownerUid} for the turf owner (ownerToken; the owner of {{turfId}})\nEach token sees only its own one. Saves {{registrationId}} from the player's notification.",
+          "item": [
+            {
+              "name": "1. User sees tournament_registered",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const l = pm.response.json().data.notifications.filter((x) => x.type === 'tournament_registered');",
+                      "pm.test('has the registration', () => pm.expect(l.length).to.be.above(0));",
+                      "pm.test('own document', () => { pm.expect(l[0].recipientRole).to.eql('user'); pm.expect(l[0].id).to.match(/^tournament_reg:.+:user:/); });",
+                      "pm.test('not the owner copy', () => pm.expect(pm.response.json().data.notifications.some((x) => x.type === 'owner_tournament_registration')).to.eql(false));",
+                      "if (l[0]) pm.environment.set('registrationId', l[0].id.split(':')[1]);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{idToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?role=user&limit=20",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "role",
+                      "value": "user"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "The player's copy: type tournament_registered, recipientRole user, id tournament_reg:{registrationId}:user:{uid}."
+              }
+            },
+            {
+              "name": "2. Turf Owner sees owner_tournament_registration",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const l = pm.response.json().data.notifications.filter((x) => x.type === 'owner_tournament_registration');",
+                      "pm.test('has the registration', () => pm.expect(l.length).to.be.above(0));",
+                      "pm.test('own document', () => { pm.expect(l[0].recipientRole).to.eql('turf_owner'); pm.expect(l[0].id).to.match(/^tournament_reg:.+:turf_owner:/); });",
+                      "const reg = pm.environment.get('registrationId');",
+                      "if (reg) pm.test('same registration, separate document', () => pm.expect(l.some((x) => x.id.startsWith(`tournament_reg:${reg}:turf_owner:`))).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{ownerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?role=turf_owner&limit=20",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "role",
+                      "value": "turf_owner"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "The owner's copy: type owner_tournament_registration, recipientRole turf_owner, id tournament_reg:{registrationId}:turf_owner:{uid}. Reading or marking it read never touches the player's copy."
+              }
+            },
+            {
+              "name": "3. Owner marks theirs read (player copy unchanged)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('read', () => pm.expect(pm.response.json().data.notification.isRead).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{ownerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/tournament_reg:{{registrationId}}:turf_owner:{{ownerUid}}/read",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "notifications",
+                    "tournament_reg:{{registrationId}}:turf_owner:{{ownerUid}}",
+                    "read"
+                  ]
+                },
+                "description": "Needs {{ownerUid}} (the owner's uid). Then run 1. again: the player's copy is still unread."
+              }
             }
           ]
         }

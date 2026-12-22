@@ -26,7 +26,7 @@ const state = vi.hoisted(() => {
       return { uid: match[2], ...(match[1] === 'admin' && { admin: true }) };
     },
   };
-  return { db, fakeAuth, seq: { tournament: 0, team: 0 }, notified: [] };
+  return { db, fakeAuth, seq: { tournament: 0, team: 0 }, notified: [], notifiedData: [] };
 });
 
 vi.mock('#src/infrastructure/firebase.js', async (importOriginal) => ({
@@ -47,8 +47,18 @@ vi.mock('#src/modules/payments/ledger.repository.js', async (importOriginal) =>
 
 vi.mock('#src/modules/notifications/booking-notifications.js', () => ({
   bookingNotifications: {
-    tournamentRegistered: async (data) => state.notified.push(['registered', data.teamName]),
+    tournamentRegistered: async (data) => {
+      state.notifiedData.push(data);
+      state.notified.push(['registered', data.teamName]);
+    },
     refunded: async (data) => state.notified.push(['refunded', data.reason]),
+  },
+}));
+
+vi.mock('#src/modules/turfs/turfs.repository.js', () => ({
+  turfsRepository: {
+    findById: async (id) =>
+      id === 'turfArena1' ? { id, ownerId: 'ownerUidArena1', raw: { name: 'Arena' } } : null,
   },
 }));
 
@@ -79,6 +89,9 @@ vi.mock('#src/modules/tournaments/tournaments.repository.js', async () => {
           createdAt: new Date().toISOString(),
         });
         return id;
+      },
+      setTurf: async (id, { turfId, ownerId }) => {
+        Object.assign(db.tournaments.get(id), { turfId, ownerId: ownerId ?? null });
       },
       incrementRegisteredTeams: async (id, by) => {
         db.tournaments.get(id).registeredTeams += by;
@@ -241,6 +254,7 @@ beforeEach(() => {
   rzp.reset();
   resetPaymentEvents();
   state.notified.length = 0;
+  state.notifiedData.length = 0;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -276,6 +290,43 @@ describe('POST /api/tournaments with org (admin)', () => {
     expect(
       (await request(app).post('/api/tournaments').set(USER).send(NEW_TOURNAMENT)).status,
     ).toBe(403);
+  });
+});
+
+describe('tournament turf and its owner (admin)', () => {
+  it('turfId on create stores the turf owner (never shown publicly); unknown turf → 400', async () => {
+    const res = await createTournament({ ...NEW_TOURNAMENT, turfId: 'turfArena1' });
+    expect(res.status).toBe(201);
+    expect(state.db.tournaments.get(res.body.tournamentId)).toMatchObject({
+      turfId: 'turfArena1',
+      ownerId: 'ownerUidArena1',
+    });
+    const one = await request(app).get(`/api/tournaments/${res.body.tournamentId}`);
+    expect(one.body.tournament.turfId).toBe('turfArena1');
+    expect(one.body.tournament).not.toHaveProperty('ownerId');
+
+    const bad = await createTournament({ ...NEW_TOURNAMENT, turfId: 'noSuchTurf' });
+    expect(bad.status).toBe(400);
+  });
+
+  it('PATCH /:id/turf links an existing tournament (admin only); the owner is then notified', async () => {
+    const { tournamentId } = (await createTournament()).body;
+    const link = (headers, body = { turfId: 'turfArena1' }) =>
+      request(app).patch(`/api/tournaments/${tournamentId}/turf`).set(headers).send(body);
+    expect((await link(USER)).status).toBe(403);
+    expect((await link(ADMIN, {})).status).toBe(400);
+    const ok = await link(ADMIN);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({ tournamentId, turfId: 'turfArena1', ownerLinked: true });
+
+    const res = await register(tournamentId, USER);
+    await pay(res.body);
+    expect(state.notifiedData.at(-1)).toMatchObject({
+      teamName: TEAM.teamName,
+      ownerId: 'ownerUidArena1',
+      turfId: 'turfArena1',
+      registeredTeams: 1,
+    });
   });
 });
 

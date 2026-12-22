@@ -236,11 +236,27 @@ const when = (view) =>
   [view.date, view.from && view.to ? `${view.from}-${view.to}` : null].filter(Boolean).join(', ');
 
 export const squadPush = {
-  /** The player: a captain picked them. `view` = squadViews output (India date and times). */
-  squad_picked: (view, captainName) => ({
-    title: `${firstName(captainName) === 'A teammate' ? 'A captain' : firstName(captainName)} picked you! ⚽`,
-    body: `${view.sport} on ${when(view)}${view.area ? ` in ${view.area}` : ''}. Expect a call or WhatsApp from them.`,
-    data: { screen: 'squad_listing', listingId: view.id },
+  /**
+   * The player: a captain invited them. Only points to the in-app list (Fill My Squad >
+   * Invites), where they accept or reject; no contact details are shared yet.
+   * `view` = an invite or listing view (India date and times).
+   */
+  squad_invite: (view, captainName) => ({
+    title: `${firstName(captainName) === 'A teammate' ? 'A captain' : firstName(captainName)} invited you to play ⚽`,
+    body: `${view.sport} on ${when(view)}${view.area ? ` in ${view.area}` : ''}. Open Fill My Squad to accept or decline.`,
+    data: { screen: 'squad_invites', inviteId: view.inviteId, listingId: view.listingId },
+  }),
+  /** The captain: the player accepted; their phone and WhatsApp are now shown in the app. */
+  squad_invite_accepted: (view) => ({
+    title: `${firstName(view.playerName)} accepted your invite ✅`,
+    body: `${view.sport} on ${when(view)}. Their phone and WhatsApp are now in Players I picked.`,
+    data: { screen: 'squad_picked', inviteId: view.inviteId, listingId: view.listingId },
+  }),
+  /** The captain: the player declined. */
+  squad_invite_rejected: (view) => ({
+    title: `${firstName(view.playerName)} can't make it`,
+    body: `They declined your invite for ${view.sport} on ${when(view)}. Browse other available players.`,
+    data: { screen: 'squad_browse', inviteId: view.inviteId, listingId: view.listingId },
   }),
   /** The player: the captain reported the outcome. */
   squad_outcome: (view, { outcome, rating, points, captainName }) =>
@@ -270,6 +286,19 @@ export const tournamentPush = {
     title: `${p.teamName} is registered! 🏆`,
     body: `${p.tournamentName}. Fee paid ${rupees(p.amount)}.`,
     data: { screen: 'tournament', tournamentId: p.tournamentId ?? null, teamId: p.teamId ?? null },
+  }),
+  /** The turf owner (Partner App): a team registered for a tournament at their turf. */
+  owner_tournament_registration: (p) => ({
+    title: `New team for ${p.tournamentName}`,
+    body:
+      `${p.teamName}${p.captainName ? ` (captain ${p.captainName})` : ''} registered` +
+      `${p.amount ? ` and paid ${rupees(p.amount)}` : ''}.` +
+      (p.registeredTeams && p.maxTeams ? ` ${p.registeredTeams}/${p.maxTeams} teams.` : ''),
+    data: {
+      screen: 'owner_tournament',
+      tournamentId: p.tournamentId ?? null,
+      teamId: p.teamId ?? null,
+    },
   }),
   tournament_reminder: (p) => ({
     title: `${p.tournamentName} starts ${p.when}`,

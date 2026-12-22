@@ -90,7 +90,7 @@ async function deliver(order, event, recipient, message, log) {
   if (message.push) {
     channels.push([
       pushProvider,
-      () =>
+      (deliveryKey) =>
         pushProvider.send({
           to: {
             uid: recipient.uid,
@@ -101,6 +101,8 @@ async function deliver(order, event, recipient, message, log) {
           ...message.push,
           event,
           ref: { orderId: order.id },
+          // The delivery id (order x event x recipient) also names the stored notification.
+          inboxKey: deliveryKey,
           log,
         }),
     ]);
@@ -120,7 +122,7 @@ async function deliver(order, event, recipient, message, log) {
       if (!claim.claimed) return { channel, status: 'duplicate', previous: claim.status };
       let result;
       try {
-        result = await send();
+        result = await send(id);
       } catch (err) {
         result = { status: 'failed', error: err?.message ?? String(err) };
       }

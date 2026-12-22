@@ -1,4 +1,5 @@
-import { NotFoundError } from '#src/core/errors/index.js';
+import { BadRequestError, NotFoundError } from '#src/core/errors/index.js';
+import { turfsRepository } from '#src/modules/turfs/turfs.repository.js';
 
 import { heldSeats, seatsLeft } from './tournament-seats.js';
 import { tournamentsRepository } from './tournaments.repository.js';
@@ -21,8 +22,16 @@ function withoutPlayerPhones(players) {
  *   slotsLeft        maxTeams - registeredTeams - heldTeams: what the app shows as "slots
  *                    left" (0 = full; registering answers "Tournament is full")
  */
+/** The turf a tournament is played at and its owner (400 when the turf does not exist). */
+async function turfOwner(turfId) {
+  const turf = await turfsRepository.findById(turfId);
+  if (!turf) throw new BadRequestError('turfId: turf not found');
+  return { turfId: turf.id, ownerId: turf.ownerId ?? null };
+}
+
 export function toTournamentView(t, now = new Date()) {
-  const { holds: _holds, ...stored } = t.raw;
+  // ownerId is internal (who is notified of registrations); turfId stays public.
+  const { holds: _holds, ownerId: _ownerId, ...stored } = t.raw;
   return {
     ...stored,
     registeredTeams: t.registeredTeams ?? 0,
@@ -52,7 +61,24 @@ export const tournamentsService = {
   async create(data) {
     // Old clients read `organizer` (a name): keep it filled when only the details are sent.
     const organizer = data.organizer || data.organizerDetails?.name;
-    return tournamentsRepository.create({ ...data, ...(organizer && { organizer }) });
+    const owner = data.turfId ? await turfOwner(data.turfId) : null;
+    return tournamentsRepository.create({
+      ...data,
+      ...(organizer && { organizer }),
+      ...(owner && { turfId: owner.turfId, ownerId: owner.ownerId }),
+    });
+  },
+
+  /**
+   * Links an existing tournament to the turf it is played at (admin), so that turf's owner is
+   * notified of every team registration from now on.
+   */
+  async linkTurf(tournamentId, turfId) {
+    const tournament = await tournamentsRepository.findById(tournamentId);
+    if (!tournament) throw new NotFoundError('Tournament not found');
+    const owner = await turfOwner(turfId);
+    await tournamentsRepository.setTurf(tournamentId, owner);
+    return { tournamentId, turfId: owner.turfId, ownerLinked: Boolean(owner.ownerId) };
   },
 
   /**

@@ -32,7 +32,6 @@ export const COLLECTIONS = Object.freeze({
   // new: notificationInbox/{uid} { unreadCount }, items in its `items` subcollection (one per
   // notification sent to that account: in-app list, read / unread)
   NOTIFICATION_INBOX: 'notificationInbox',
-  ACCOUNT_DELETION_REQUESTS: 'accountDeletionRequests', // new: one per request
   ORDERS: 'orders', // new: Orders API (FULL / SPLIT payments)
   OWNERS: 'owners',
   PAYMENT_EVENTS: 'paymentEvents',
@@ -44,6 +43,7 @@ export const COLLECTIONS = Object.freeze({
   REFERRALS: 'referrals',
   SPLIT_GROUPS: 'splitGroups',
   SQUAD_LISTINGS: 'squadListings',
+  SQUAD_INVITES: 'squadInvites', // new: Fill My Squad invites, doc id = {listingId}_{captainUid}
   TOURNAMENTS: 'Tournaments',
   TURFS: 'Turfs',
   TURF_BOOKINGS: 'turfBookings', // new: Partner App slot bookings, one per booking

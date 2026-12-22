@@ -70,19 +70,22 @@ Each push has a `notification` (title and body) and string `data`:
 - `data.screen` is the screen to open.
 - The ids for that screen are in the other keys.
 
-| `screen`           | Opens                                       | Keys                                |
-| ------------------ | ------------------------------------------- | ----------------------------------- |
-| `order`            | A turf booking (`GET /api/orders/:orderId`) | `orderId`, sometimes `paymentUrl`   |
-| `owner_booking`    | Owner app: the new booking                  | `orderId`, `turfId`                 |
-| `trial`            | Customer: a coaching trial                  | `trialId`                           |
-| `coach_trial`      | Coach dashboard: a trial                    | `trialId`                           |
-| `enrollment`       | Customer: a coaching plan                   | `enrollmentId`                      |
-| `coach_enrollment` | Coach dashboard: a student's plan           | `enrollmentId`                      |
-| `squad_listing`    | The player's own Fill My Squad listing      | `listingId`                         |
-| `squad_picked`     | Captain: the players they picked            | `listingId`                         |
-| `tournament`       | A tournament and the team                   | `tournamentId`, `teamId` (if known) |
-| `payments`         | Payments / refunds                          | `paymentId`                         |
-| `home`             | Home (test push)                            |                                     |
+| `screen`           | Opens                                             | Keys                                |
+| ------------------ | ------------------------------------------------- | ----------------------------------- |
+| `order`            | A turf booking (`GET /api/orders/:orderId`)       | `orderId`, sometimes `paymentUrl`   |
+| `owner_booking`    | Owner app: the new booking                        | `orderId`, `turfId`                 |
+| `trial`            | Customer: a coaching trial                        | `trialId`                           |
+| `coach_trial`      | Coach dashboard: a trial                          | `trialId`                           |
+| `enrollment`       | Customer: a coaching plan                         | `enrollmentId`                      |
+| `coach_enrollment` | Coach dashboard: a student's plan                 | `enrollmentId`                      |
+| `squad_listing`    | The player's own Fill My Squad listing            | `listingId`                         |
+| `squad_picked`     | Captain: the players they picked                  | `listingId`, `inviteId`             |
+| `squad_invites`    | Player: Fill My Squad > Invites (accept / reject) | `inviteId`, `listingId`             |
+| `squad_browse`     | Captain: browse available players                 | `inviteId`, `listingId`             |
+| `owner_tournament` | Owner app: a tournament at their turf             | `tournamentId`, `teamId`            |
+| `tournament`       | A tournament and the team                         | `tournamentId`, `teamId` (if known) |
+| `payments`         | Payments / refunds                                | `paymentId`                         |
+| `home`             | Home (test push)                                  |                                     |
 
 When `paymentUrl` is present (a split teammate's or group member's own Razorpay Payment Link), the app can open it directly.
 
@@ -144,17 +147,28 @@ The TurfBuddie team alerts stay WhatsApp only.
 
 | `type`                  | Who         | When                                                                   |
 | ----------------------- | ----------- | ---------------------------------------------------------------------- |
-| `squad_picked`          | The player  | A captain picked them                                                  |
+| `squad_invite`          | The player  | A captain invited them (open Invites to accept or reject)              |
+| `squad_invite_accepted` | The captain | The player accepted: their phone and WhatsApp are now shown            |
+| `squad_invite_rejected` | The captain | The player declined                                                    |
 | `squad_outcome`         | The player  | The captain reported played (with points and rating) or no-show        |
 | `squad_report_reminder` | The captain | The game window is over and no outcome was reported (up to 48 h after) |
 
+The invite pushes only point to the app. The player accepts or rejects in Fill My Squad
+(`GET /api/squad/invites/incoming`, `POST /api/squad/invites/:inviteId/accept | reject`), never
+from the push. The player's phone and WhatsApp are returned to the captain only after accepting.
+
 ### Tournaments
 
-| `type`                  | Who                                  | When                                                    |
-| ----------------------- | ------------------------------------ | ------------------------------------------------------- |
-| `tournament_registered` | The account that registered the team | The registration is paid and the team is in             |
-| `payment_refunded`      | Same                                 | The registration was refunded (full, duplicate payment) |
-| `tournament_reminder`   | Every registered team                | `TOURNAMENT_REMINDER_HOURS` before the start            |
+| `type`                          | Who                                            | When                                                    |
+| ------------------------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| `tournament_registered`         | The account that registered the team           | The registration is paid and the team is in             |
+| `owner_tournament_registration` | The owner of the tournament's turf (owner app) | A team's registration is paid (once per payment)        |
+| `payment_refunded`              | Same                                           | The registration was refunded (full, duplicate payment) |
+| `tournament_reminder`           | Every registered team                          | `TOURNAMENT_REMINDER_HOURS` before the start            |
+
+The turf owner is the tournament's `ownerId`, set from `turfId` when an admin creates the
+tournament (`POST /api/tournaments { turfId }`) or links it later
+(`PATCH /api/tournaments/:id/turf { turfId }`). A tournament without a turf notifies no owner.
 
 Registrations made before registrations had an owner have no account on them.
 For those, the push goes to the account with the captain's phone number, if there is one.
@@ -181,29 +195,60 @@ New `screen` values: `turf_booking`, `owner_schedule`, `bookings`, `account_dele
 
 ## In-app notification list
 
-Every push is stored for its recipient before it is sent, whether or not the account has a
-device or push is switched off: `notificationInbox/{uid}/items/{id}` with `recipientRole`
-(`user | owner | coach | admin`), `type`, `title`, `body`, `screen`, `data`, `ref`, `read`,
-`readAt`, `createdAt` and `expireAt` (`NOTIFICATION_RETENTION_DAYS`; add a Firestore TTL policy
-on the `items` collection group's `expireAt` to delete old ones). `notificationInbox/{uid}`
-keeps `unreadCount`, changed in the same batch / transaction as the items. The push carries the
-stored id as `data.notificationId`, so the app can mark it read when it is opened. The test
-push is not stored. `ENABLE_NOTIFICATION_INBOX=false` stops storing.
+Every push leaves the server through one function, `pushProvider.send`
+(`providers/push.provider.js`). It stores the notification for its recipient, then pushes it,
+then records the outcome on it. It is stored whether or not the account has a device or push is
+switched off. There is no other FCM call in the code.
 
-| Endpoint                              | What                                                                   |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| `GET /api/notifications`              | `?limit=1-100 (20)&cursor=&unread=true&role=user\|owner\|coach\|admin` |
-| `GET /api/notifications/unread-count` | `{ unreadCount }`                                                      |
-| `PATCH /api/notifications/:id/read`   | `{ read?: true \| false }` (no body = read)                            |
-| `POST /api/notifications/read-all`    | `{ role? }`: `{ updated, unreadCount }`                                |
-| `DELETE /api/notifications/:id`       | `{ deleted: true, unreadCount }`                                       |
+One document per push and recipient: `notificationInbox/{uid}/items/{id}`, where `uid` is the
+recipient's Firebase Auth uid (the same uid as the token that reads it).
 
-The list is newest first. `meta`: `{ limit, cursor, nextCursor, hasMore, unreadCount, total }`;
-pass `meta.nextCursor` as `cursor` for the next page. `total` is the number of notifications
-(unread ones with `unread=true`; `null` with a `role` filter). Filters are applied while reading
-(no composite index), at most 500 notifications per request: a filtered page may come back
-shorter than `limit` with `hasMore: true`; keep following `nextCursor`. Each account sees only
-its own notifications (another id answers 404).
+| Field                         | Meaning                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `recipientId`, `recipientUid` | The account (same value; `recipientUid` is the older name)                                             |
+| `recipientRole`               | Stored as `user \| owner \| coach \| admin`; the API shows `user \| turf_owner \| coach \| turf_admin` |
+| `type`                        | The event (= `data.type` of the push)                                                                  |
+| `title`, `body`, `screen`     | As pushed                                                                                              |
+| `data`                        | The push data (ids for the screen)                                                                     |
+| `ref`                         | Ids the event is about (`orderId`, `tournamentId`, ...); `metadata` in the API                         |
+| `read`, `isRead`, `readAt`    | Read state (`read` and `isRead` are always written together)                                           |
+| `pushStatus`                  | `pending` (stored, push not finished), then `sent \| partial \| failed \| skipped`                     |
+| `createdAt`, `expireAt`       | When it was stored; when a TTL policy may delete it (`NOTIFICATION_RETENTION_DAYS`)                    |
+
+- **Never twice.** The document id comes from the delivery's dedup key: `{once key}:{uid}`, or
+  `{order delivery id}:{uid}` for turf bookings. A webhook retry, a repeated job or a retried
+  failed delivery finds the stored notification and adds nothing. A tournament registration
+  stores `tournament_reg:{registrationId}:user:{playerUid}` and
+  `tournament_reg:{registrationId}:turf_owner:{ownerUid}`: two separate documents.
+- **Unread count.** `notificationInbox/{uid}` keeps `unreadCount`, changed in the same batch or
+  transaction as the items.
+- **Opening a push.** The push carries the stored id as `data.notificationId`, so the app can mark
+  it read when it is opened.
+- **Not stored:** the test push. `ENABLE_NOTIFICATION_INBOX=false` stops storing.
+- **TTL:** add a Firestore TTL policy on the `items` collection group's `expireAt` to delete old
+  notifications.
+
+| Endpoint                              | What                                                                                                  |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `GET /api/notifications`              | `?limit=1-100 (20)&cursor=&unreadOnly=true (or unread=true)&role=user\|turf_owner\|coach\|turf_admin` |
+| `GET /api/notifications/unread-count` | `{ unreadCount }`                                                                                     |
+| `PATCH /api/notifications/:id/read`   | `{ read?: true \| false }` (no body = read)                                                           |
+| `POST /api/notifications/read-all`    | `{ role? }`: `{ updated, unreadCount }`                                                               |
+| `DELETE /api/notifications/:id`       | `{ deleted: true, unreadCount }`                                                                      |
+
+`role` also accepts the stored names `owner` and `admin`.
+
+The list is latest first (`createdAt` descending; every stored notification has a `createdAt`).
+`meta`: `{ limit, cursor, nextCursor, hasMore, unreadCount, total }`; pass `meta.nextCursor` as
+`cursor` for the next page. `total` is the number of notifications (unread ones with
+`unreadOnly`; `null` with a `role` filter). Filters are applied while reading (no composite
+index: each account's list is its own subcollection, ordered by one field), at most 500
+notifications per request. A filtered page may therefore come back shorter than `limit` with
+`hasMore: true`; keep following `nextCursor`.
+
+Each account reads only its own subcollection (`notificationInbox/{token uid}`), so nobody can
+list another account's notifications; another account's id answers 404. One account that is
+both a player and a turf owner has both kinds in one list: each app passes its `role`.
 
 ## Account deletion requests
 
@@ -234,7 +279,7 @@ When FCM says a token is dead (the app was uninstalled or the token rotated), th
   The document id is `{orderId}_{event}_{recipient}_push`; `split_share_paid` uses `0-from-{payer}` as the recipient.
   `GET /api/orders/:id` lists them in `order.notifications` with `channel: "push"`.
 - **Squad, tournaments, refunds and reminders:** claimed as `notificationDeliveries/push_{key}_{uid}`.
-  The key is, for example, `squad_picked_{listingId}`, `refund_{paymentId}` or `tournament_reminder_{tournamentId}_{teamId}`.
+  The key is, for example, `squad_invite_accepted_{inviteId}`, `refund_{paymentId}`, `tournament_reg:{registrationId}:user` or `tournament_reminder_{tournamentId}_{teamId}`.
   Webhook retries and repeated job runs therefore push nothing new.
 - **Coaching:** the push is sent exactly where the WhatsApp message is, which already happens once per change.
   A rescheduled trial gets a new reminder.

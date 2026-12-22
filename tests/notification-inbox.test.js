@@ -55,12 +55,22 @@ vi.mock('#src/modules/notifications/inbox.repository.js', () => {
   const newestFirst = (uid) => list(uid).slice().reverse();
   return {
     inboxRepository: {
-      async create(uid, data) {
+      async create(uid, data, { id: fixedId = null } = {}) {
+        if (fixedId && list(uid).some((n) => n.id === fixedId)) {
+          return { id: fixedId, created: false };
+        }
         state.seq += 1;
-        const id = `n${String(state.seq).padStart(3, '0')}`;
+        const id = fixedId ?? `n${String(state.seq).padStart(3, '0')}`;
         const createdAt = new Date(Date.UTC(2026, 11, 20, 10, 0, state.seq));
-        state.inbox.set(uid, [...list(uid), { id, ...data, read: false, readAt: null, createdAt }]);
-        return id;
+        state.inbox.set(uid, [
+          ...list(uid),
+          { id, ...data, read: false, isRead: false, readAt: null, createdAt },
+        ]);
+        return { id, created: true };
+      },
+      async setPushStatus(uid, id, pushStatus) {
+        const n = list(uid).find((x) => x.id === id);
+        if (n) n.pushStatus = pushStatus;
       },
       async listChunk(uid, { afterId, limit }) {
         const all = newestFirst(uid);
@@ -283,5 +293,90 @@ describe('GET /api/notifications', () => {
       cursor: page.meta.nextCursor,
     });
     expect(rest.meta.hasMore).toBe(false);
+  });
+});
+
+describe('one document per push and recipient, with its push outcome', () => {
+  it('a retried push (same dedup key) is stored once; each recipient gets their own document', async () => {
+    state.tokens.set(USER, ['tok-user-xxxxxxxxxxxxxxxxxxxxxxxxxx']);
+    const key = 'tournament_reg:reg1:user';
+    await send({ uid: USER }, 'tournament_registered', { inboxKey: key });
+    await send({ uid: USER }, 'tournament_registered', { inboxKey: key }); // webhook after verify
+    await send({ uid: OWNER, kind: 'owner', role: 'owner' }, 'owner_tournament_registration', {
+      inboxKey: 'tournament_reg:reg1:turf_owner',
+    });
+
+    expect(state.inbox.get(USER).map((n) => n.id)).toEqual([`${key}:${USER}`]);
+    expect(state.inbox.get(OWNER).map((n) => n.id)).toEqual([
+      `tournament_reg:reg1:turf_owner:${OWNER}`,
+    ]);
+    // Without a key, every call stores a new notification (as before).
+    await send({ uid: USER });
+    await send({ uid: USER });
+    expect(state.inbox.get(USER)).toHaveLength(3);
+
+    // Deterministic ids (with ":") work as route params; the player's copy is untouched.
+    const ownerId = `tournament_reg:reg1:turf_owner:${OWNER}`;
+    const read = await request(app)
+      .patch(`/api/notifications/${encodeURIComponent(ownerId)}/read`)
+      .set(as('owner', OWNER));
+    expect(read.status).toBe(200);
+    expect(read.body.data.notification).toMatchObject({ id: ownerId, isRead: true });
+    expect(state.inbox.get(USER)[0].read).toBe(false);
+    // The player cannot touch the owner's document.
+    const foreign = await request(app)
+      .patch(`/api/notifications/${encodeURIComponent(ownerId)}/read`)
+      .set(as('user', USER));
+    expect(foreign.status).toBe(404);
+  });
+
+  it('records pushStatus: sent with a device, skipped without one', async () => {
+    state.tokens.set(USER, ['tok-user-xxxxxxxxxxxxxxxxxxxxxxxxxx']);
+    await send({ uid: USER });
+    await send({ uid: OWNER, kind: 'owner' }, 'owner_new_booking');
+    expect(state.inbox.get(USER)[0]).toMatchObject({ pushStatus: 'sent', recipientId: USER });
+    expect(state.inbox.get(OWNER)[0]).toMatchObject({ pushStatus: 'skipped', recipientId: OWNER });
+  });
+
+  it('pushStatusOf: partial when some devices failed', async () => {
+    const { pushStatusOf } = await import('#src/modules/notifications/providers/push.provider.js');
+    expect(pushStatusOf({ status: 'sent', failedDevices: 0 })).toBe('sent');
+    expect(pushStatusOf({ status: 'sent', failedDevices: 1 })).toBe('partial');
+    expect(pushStatusOf({ status: 'failed' })).toBe('failed');
+    expect(pushStatusOf({ status: 'skipped', reason: 'no device' })).toBe('skipped');
+  });
+
+  it('GET shows recipientId, recipientRole (app names), isRead, pushStatus; unreadOnly and turf_owner work', async () => {
+    await send({ uid: OWNER, kind: 'owner' }, 'owner_new_booking');
+    await send({ uid: OWNER, role: 'user' }, 'booking_confirmed');
+    const res = await request(app)
+      .get('/api/notifications')
+      .query({ role: 'turf_owner', unreadOnly: 'true' })
+      .set(as('owner', OWNER));
+    expect(res.status).toBe(200);
+    expect(res.body.data.notifications).toHaveLength(1);
+    expect(res.body.data.notifications[0]).toMatchObject({
+      type: 'owner_new_booking',
+      recipientId: OWNER,
+      recipientRole: 'turf_owner',
+      role: 'owner',
+      isRead: false,
+      read: false,
+      pushStatus: 'skipped',
+      metadata: { orderId: 'o1' },
+    });
+    const admin = await request(app)
+      .get('/api/notifications')
+      .query({ role: 'turf_admin' })
+      .set(as('admin', 'adminUid'));
+    expect(admin.status).toBe(200);
+    const bad = await request(app)
+      .get('/api/notifications')
+      .query({ role: 'superuser' })
+      .set(as('owner', OWNER));
+    expect(bad.status).toBe(400);
+    // Another account never sees the owner's notifications (its own subcollection).
+    const other = await request(app).get('/api/notifications').set(as('user', USER));
+    expect(other.body.data.notifications).toHaveLength(0);
   });
 });

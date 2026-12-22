@@ -23,18 +23,38 @@ const BATCH = 400; // under Firestore's 500 writes per batch (items + the counte
 export const inboxRepository = {
   newId: (uid) => items(uid).doc().id,
 
-  /** Stores one notification and counts it as unread (one atomic batch). @returns its id */
+  /**
+   * Stores one notification and counts it as unread, atomically. With an `id` (deterministic,
+   * e.g. from the delivery's dedup key) it is idempotent: a retry finds the stored notification
+   * and changes nothing, so a push sent again never shows twice or counts twice.
+   * @returns {Promise<{ id: string, created: boolean }>}
+   */
   async create(uid, data, { id = null } = {}) {
-    const ref = id ? items(uid).doc(id) : items(uid).doc();
-    const batch = getDb().batch();
-    batch.set(ref, { ...data, read: false, readAt: null, createdAt: Timestamp.now() });
-    batch.set(
-      inboxRef(uid),
-      { unreadCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() },
-      { merge: true },
-    );
-    await batch.commit();
-    return ref.id;
+    const doc = { ...data, read: false, isRead: false, readAt: null, createdAt: Timestamp.now() };
+    const counter = {
+      unreadCount: FieldValue.increment(1),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    if (!id) {
+      const ref = items(uid).doc();
+      const batch = getDb().batch();
+      batch.set(ref, doc);
+      batch.set(inboxRef(uid), counter, { merge: true });
+      await batch.commit();
+      return { id: ref.id, created: true };
+    }
+    const ref = items(uid).doc(id);
+    return getDb().runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) return { id, created: false };
+      tx.set(ref, doc);
+      tx.set(inboxRef(uid), counter, { merge: true });
+      return { id, created: true };
+    });
+  },
+
+  /** Records how the push of a stored notification went (sent | partial | failed | skipped). */
+  async setPushStatus(uid, id, pushStatus) {
+    await items(uid).doc(id).update({ pushStatus, pushStatusAt: Timestamp.now() });
   },
 
   async findById(uid, id) {
@@ -79,7 +99,7 @@ export const inboxRepository = {
       const current = view(snap);
       if (current.read === read) return current;
       const readAt = read ? Timestamp.now() : null;
-      tx.update(ref, { read, readAt });
+      tx.update(ref, { read, isRead: read, readAt });
       tx.set(
         inboxRef(uid),
         {
@@ -88,7 +108,7 @@ export const inboxRepository = {
         },
         { merge: true },
       );
-      return { ...current, read, readAt: readAt ? readAt.toDate() : null };
+      return { ...current, read, isRead: read, readAt: readAt ? readAt.toDate() : null };
     });
   },
 
@@ -109,7 +129,7 @@ export const inboxRepository = {
       if (docs.length) {
         const batch = getDb().batch();
         const readAt = Timestamp.now();
-        for (const d of docs) batch.update(d.ref, { read: true, readAt });
+        for (const d of docs) batch.update(d.ref, { read: true, isRead: true, readAt });
         batch.set(
           inboxRef(uid),
           {

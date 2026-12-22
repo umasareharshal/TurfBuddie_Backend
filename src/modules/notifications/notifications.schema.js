@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { toStoredRole } from './inbox.model.js';
+
 /** An FCM registration token: long, no spaces. */
 const token = z
   .string({ error: 'token is required' })
@@ -25,21 +27,31 @@ export const registerPushTokenBody = z
 export const unregisterPushTokenBody = z.object({ token }).strict();
 
 const blank = (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
-const role = z.enum(['user', 'owner', 'coach', 'admin'], {
-  error: 'role must be user, owner, coach or admin',
-});
+// Stored names (user, owner, coach, admin) and the app names (turf_owner, turf_admin) are both
+// accepted; the service always gets the stored name.
+const role = z
+  .enum(['user', 'owner', 'coach', 'admin', 'turf_owner', 'turf_admin'], {
+    error: 'role must be user, turf_owner (owner), coach or turf_admin (admin)',
+  })
+  .transform(toStoredRole);
 
-/** GET /api/notifications */
-export const listNotificationsQuery = z.object({
-  limit: z.preprocess(blank, z.coerce.number().int().min(1).max(100).default(20)),
-  // The id of the last notification of the previous page (meta.nextCursor).
-  cursor: z.preprocess(blank, z.string().trim().min(1).max(128).optional()),
-  unread: z.preprocess(blank, z.stringbool().default(false)),
-  role: z.preprocess(blank, role.optional()),
-});
+/** GET /api/notifications (`unreadOnly` is an alias of `unread`). */
+export const listNotificationsQuery = z
+  .object({
+    limit: z.preprocess(blank, z.coerce.number().int().min(1).max(100).default(20)),
+    // The id of the last notification of the previous page (meta.nextCursor).
+    cursor: z.preprocess(blank, z.string().trim().min(1).max(700).optional()),
+    unread: z.preprocess(blank, z.stringbool().optional()),
+    unreadOnly: z.preprocess(blank, z.stringbool().optional()),
+    role: z.preprocess(blank, role.optional()),
+  })
+  .transform(({ unreadOnly, unread, ...rest }) => ({
+    ...rest,
+    unread: Boolean(unread ?? unreadOnly ?? false),
+  }));
 
 export const notificationIdParams = z.object({
-  notificationId: z.string().trim().min(1).max(128),
+  notificationId: z.string().trim().min(1).max(700),
 });
 
 /** PATCH /api/notifications/:notificationId/read (no body = read) */

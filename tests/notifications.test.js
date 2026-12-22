@@ -40,6 +40,7 @@ vi.mock('#src/infrastructure/firebase.js', async (importOriginal) => {
     id: path.split('/').pop(),
     data: () => structuredClone(state.store.get(path)),
   });
+  let autoId = 0;
   const ref = (path) => ({
     path,
     id: path.split('/').pop(),
@@ -47,6 +48,10 @@ vi.mock('#src/infrastructure/firebase.js', async (importOriginal) => {
     set: async (data, options) => write(path, data, options),
     update: async (data) => update(path, data),
     delete: async () => state.store.delete(path),
+    // Subcollections (notificationInbox/{uid}/items): documents only, no queries.
+    collection: (name) => ({
+      doc: (id = `auto${(autoId += 1)}`) => ref(`${path}/${name}/${id}`),
+    }),
   });
   const matches = (doc, [field, op, value]) =>
     op === 'in' ? value.includes(doc[field]) : doc[field] === value;
@@ -70,8 +75,17 @@ vi.mock('#src/infrastructure/firebase.js', async (importOriginal) => {
       work({
         get: (r) => r.get(),
         set: (r, data, options) => write(r.path, data, options),
+        update: (r, data) => update(r.path, data),
         delete: (r) => state.store.delete(r.path),
       }),
+    batch: () => {
+      const ops = [];
+      return {
+        set: (r, data, options) => ops.push(() => write(r.path, data, options)),
+        update: (r, data) => ops.push(() => update(r.path, data)),
+        commit: async () => ops.forEach((op) => op()),
+      };
+    },
   };
   const messaging = {
     async sendEachForMulticast(message) {
@@ -462,6 +476,7 @@ describe('push notifications', () => {
       paymentUrl: 'https://rzp.io/i/t1',
       shareIndex: '1',
       type: 'split_invite',
+      notificationId: expect.any(String), // the stored in-app notification
     });
     expect(push.android).toEqual({
       priority: 'high',
@@ -689,6 +704,7 @@ describe('push: coaching, refunds and tournaments', () => {
       screen: 'trial',
       trialId: 'trial1',
       type: 'trial_booked_customer',
+      notificationId: expect.any(String),
     });
     expect(byToken[TOKEN('coach')].notification.title).toBe('New trial: Aarav');
     expect(byToken[TOKEN('coach')].data.screen).toBe('coach_trial');
@@ -764,5 +780,84 @@ describe('push: coaching, refunds and tournaments', () => {
       screen: 'tournament',
       tournamentId: 'testTournament1',
     });
+  });
+
+  it('tournament registered: the turf owner is told once per payment (ownerId, else the turf)', async () => {
+    const m = await loadPush();
+    const { bookingNotifications } =
+      await import('#src/modules/notifications/booking-notifications.js');
+    state.store.set('Turfs/turfT1', { name: 'Arena', ownerId: 'ownerUidT1' });
+    await m.register('ownerUidT1', 'owner');
+    const { inboxService } = await import('#src/modules/notifications/inbox.service.js');
+    const record = vi.spyOn(inboxService, 'record');
+    state.store.set('users/playerUidT1', { name: 'Cap' });
+    await m.register('playerUidT1', 'player');
+    const p = {
+      captainName: 'Cap',
+      teamName: 'Test Strikers',
+      tournamentName: 'Test Cup',
+      amount: 1500,
+      paymentId: 'pay_R2',
+      registrationId: 'regT1',
+      userUid: 'playerUidT1',
+      tournamentId: 'testTournament1',
+      teamId: 'team2',
+      turfId: 'turfT1', // no ownerId stored: the turf's owner
+      registeredTeams: 3,
+      maxTeams: 8,
+    };
+
+    await bookingNotifications.tournamentRegistered(p);
+    await bookingNotifications.tournamentRegistered(p); // the webhook after /verify
+    await flushAll();
+
+    const owner = state.pushes.filter((x) => x.tokens[0] === TOKEN('owner'));
+    expect(owner).toHaveLength(1);
+    expect(owner[0].notification).toEqual({
+      title: 'New team for Test Cup',
+      body: 'Test Strikers (captain Cap) registered and paid ₹1,500. 3/8 teams.',
+    });
+    expect(owner[0].data).toMatchObject({
+      type: 'owner_tournament_registration',
+      screen: 'owner_tournament',
+      tournamentId: 'testTournament1',
+      teamId: 'team2',
+    });
+
+    // Recorded in the owner's in-app list (GET /api/notifications) for the owner app.
+    expect(record).toHaveBeenCalledWith(
+      'ownerUidT1',
+      expect.objectContaining({ role: 'owner', event: 'owner_tournament_registration' }),
+      expect.anything(),
+    );
+    record.mockRestore();
+
+    // Two separate documents, one per recipient, each written once (deterministic ids).
+    const inbox = [...state.store.keys()].filter((k) => k.startsWith('notificationInbox/'));
+    expect(inbox.sort()).toEqual([
+      'notificationInbox/ownerUidT1',
+      'notificationInbox/ownerUidT1/items/tournament_reg:regT1:turf_owner:ownerUidT1',
+      'notificationInbox/playerUidT1',
+      'notificationInbox/playerUidT1/items/tournament_reg:regT1:user:playerUidT1',
+    ]);
+    expect(
+      state.store.get(
+        'notificationInbox/ownerUidT1/items/tournament_reg:regT1:turf_owner:ownerUidT1',
+      ),
+    ).toMatchObject({
+      recipientId: 'ownerUidT1',
+      recipientRole: 'owner',
+      type: 'owner_tournament_registration',
+      isRead: false,
+      pushStatus: 'sent',
+    });
+    expect(
+      state.store.get('notificationInbox/playerUidT1/items/tournament_reg:regT1:user:playerUidT1'),
+    ).toMatchObject({ recipientId: 'playerUidT1', recipientRole: 'user', pushStatus: 'sent' });
+
+    // A tournament linked to no turf has no owner to tell (and nothing breaks).
+    await expect(
+      bookingNotifications.tournamentOwnerNotified({ ...p, turfId: null, paymentId: 'pay_R3' }),
+    ).resolves.toEqual([]);
   });
 });

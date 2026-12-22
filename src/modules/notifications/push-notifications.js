@@ -31,7 +31,16 @@ async function sendOne(event, recipient, message, { once, ref, log }) {
     });
     if (!claim.claimed) return { recipient: key, status: 'duplicate', previous: claim.status };
   }
-  const result = await pushProvider.send({ to: recipient, ...message, event, ref, log });
+  // The `once` key also names the stored notification ({once}:{uid}), so a retry of a failed
+  // delivery never adds a second copy to the recipient's list.
+  const result = await pushProvider.send({
+    to: recipient,
+    ...message,
+    event,
+    ref,
+    inboxKey: once,
+    log,
+  });
   if (id) {
     await notificationDeliveriesRepository
       .complete(id, result)

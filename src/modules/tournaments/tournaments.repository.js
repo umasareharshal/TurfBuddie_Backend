@@ -70,6 +70,11 @@ export const tournamentsRepository = {
     );
   },
 
+  /** Links the tournament to the turf it is played at and that turf's owner. */
+  async setTurf(tournamentId, { turfId, ownerId }, { tx } = {}) {
+    await updateDoc(tournaments().doc(tournamentId), { turfId, ownerId: ownerId ?? null }, tx);
+  },
+
   async incrementRegisteredTeams(tournamentId, by = 1, { tx } = {}) {
     await updateDoc(
       tournaments().doc(tournamentId),

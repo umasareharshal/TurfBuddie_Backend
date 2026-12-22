@@ -2,7 +2,7 @@
  * In-app notifications: stores every push an account is sent (push.provider.js calls
  * `record` before sending) and serves the list the apps show.
  *
- *   GET    /api/notifications                 ?limit=&cursor=&unread=true&role=
+ *   GET    /api/notifications                 ?limit=&cursor=&unread(Only)=true&role=
  *   GET    /api/notifications/unread-count
  *   PATCH  /api/notifications/:id/read        { read?: boolean }
  *   POST   /api/notifications/read-all        { role? }
@@ -21,7 +21,7 @@ import { BadRequestError, NotFoundError } from '#src/core/errors/index.js';
 import { logger } from '#src/core/logger.js';
 
 import { inboxRepository } from './inbox.repository.js';
-import { RECIPIENT_ROLES, inboxItemView } from './inbox.model.js';
+import { PUSH_STATUS, RECIPIENT_ROLES, inboxItemView } from './inbox.model.js';
 import { toDataPayload } from './push-data.js';
 
 export const MAX_SCAN = 500;
@@ -30,6 +30,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Events that are never stored (the test push). */
 const NOT_STORED = new Set(['test']);
+
+/**
+ * A Firestore document id from a delivery's dedup key (`once` / delivery id + the account):
+ * the same push always maps to the same notification. Firestore ids cannot contain "/".
+ */
+export const inboxIdOf = (key) => {
+  if (!key) return null;
+  const id = String(key).replace(/\//g, '_').slice(0, 700);
+  return id && id !== '.' && id !== '..' && !/^__.*__$/.test(id) ? id : null;
+};
 
 /** The role a push recipient is for: explicit, else owner app for kind 'owner', else user. */
 export const roleOf = (to = {}) =>
@@ -43,27 +53,49 @@ export const inboxService = {
 
   /**
    * Stores a notification for `uid`. Never throws (a failure is logged and the push still goes
-   * out). @returns {Promise<string | null>} the notification id
+   * out). `id`: a deterministic id (inboxIdOf) so a retried push is stored once.
+   * @returns {Promise<string | null>} the notification id
    */
-  async record(uid, { role, event, title, body, data = {}, ref = {} }, { log = logger, now } = {}) {
+  async record(
+    uid,
+    { role, event, title, body, data = {}, ref = {} },
+    { log = logger, now, id = null } = {},
+  ) {
     if (!uid || !this.stores(event)) return null;
     try {
       const days = config.notifications.inbox.retentionDays;
       const at = now ?? new Date();
-      return await inboxRepository.create(uid, {
-        recipientUid: uid,
-        recipientRole: RECIPIENT_ROLES.includes(role) ? role : 'user',
-        type: event,
-        title: String(title ?? '').slice(0, 200),
-        body: String(body ?? '').slice(0, 1000),
-        screen: typeof data.screen === 'string' ? data.screen : null,
-        data: toDataPayload(data),
-        ref: toDataPayload(ref),
-        expireAt: days > 0 ? Timestamp.fromDate(new Date(at.getTime() + days * DAY_MS)) : null,
-      });
+      const stored = await inboxRepository.create(
+        uid,
+        {
+          recipientId: uid,
+          recipientUid: uid,
+          recipientRole: RECIPIENT_ROLES.includes(role) ? role : 'user',
+          type: event,
+          title: String(title ?? '').slice(0, 200),
+          body: String(body ?? '').slice(0, 1000),
+          screen: typeof data.screen === 'string' ? data.screen : null,
+          data: toDataPayload(data),
+          ref: toDataPayload(ref),
+          pushStatus: PUSH_STATUS.PENDING,
+          expireAt: days > 0 ? Timestamp.fromDate(new Date(at.getTime() + days * DAY_MS)) : null,
+        },
+        { id: inboxIdOf(id) },
+      );
+      return stored.id;
     } catch (err) {
       log.warn({ err, event }, 'Could not store the in-app notification');
       return null;
+    }
+  },
+
+  /** Records the push outcome on the stored notification. Never throws. */
+  async setPushStatus(uid, id, pushStatus, { log = logger } = {}) {
+    if (!uid || !id) return;
+    try {
+      await inboxRepository.setPushStatus(uid, id, pushStatus);
+    } catch (err) {
+      log.warn({ err, id }, 'Could not record the push status of a notification');
     }
   },
 
