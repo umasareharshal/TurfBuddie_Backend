@@ -10,6 +10,7 @@ import { tournamentRegistrationService } from './tournament-registration.service
 import { tournamentsController } from './tournaments.controller.js';
 import {
   createTournamentBody,
+  linkTurfBody,
   registerTeamBody,
   registrationIdParams,
   tournamentIdParams,
@@ -58,6 +59,15 @@ tournamentRoutes.get(
   '/:id',
   validate({ params: tournamentIdParams }),
   legacyRoute(tournamentsController.getById, 'Failed to fetch tournament'),
+);
+
+// Admin: the turf the tournament is played at. Its owner is then notified of every team
+// registration (push + in-app notification).
+tournamentRoutes.patch(
+  '/:id/turf',
+  requireAdmin(),
+  validate({ params: tournamentIdParams, body: linkTurfBody }, { firstIssueMessage: true }),
+  legacyRoute(tournamentsController.linkTurf, 'Failed to link the turf'),
 );
 
 tournamentRoutes.get(

@@ -57,6 +57,7 @@ import { loyaltyRepository } from '#src/modules/loyalty/loyalty.repository.js';
 import { bookingCreditId } from '#src/modules/loyalty/loyalty.service.js';
 import { bookingNotifications } from '#src/modules/notifications/booking-notifications.js';
 import { orderNotifications } from '#src/modules/notifications/order-notifications.js';
+import { roleNotifications } from '#src/modules/notifications/role-notifications.js';
 import { slotTaken } from '#src/modules/payments/booking-slots.js';
 import { discounts } from '#src/modules/payments/discounts.js';
 import { pruneHolds } from '#src/modules/payments/holds.js';
@@ -279,7 +280,7 @@ async function confirmInTx(tx, order, { shares, paymentId, now, log, captureStat
     (stored) => {
       const bookings = stored.map((raw) => normalizeBooking(raw, order.turfId));
       for (const label of order.timeSlots) {
-        if (slotTaken(bookings, order.monthSlot, label, (b) => own(b.raw))) {
+        if (slotTaken(bookings, order.monthSlot, label, (b) => own(b.raw), now)) {
           throw new SlotTakenSignal();
         }
       }
@@ -1780,9 +1781,15 @@ export const orderLifecycle = {
         paymentId: refund.payment_id,
         amountPaise: refund.amount ?? outcome.share.refundAmountPaise ?? null,
       };
-      if (event === 'refund.processed')
+      if (event === 'refund.processed') {
         log.info(fields, 'Refund processed (confirmed by Razorpay)');
-      else {
+        void roleNotifications.orderRefundCompleted(
+          outcome.order,
+          outcome.share,
+          { refundId: refund.id, amountPaise: fields.amountPaise },
+          log,
+        );
+      } else {
         log.error(
           { ...fields, willRetry: outcome.retry },
           outcome.retry

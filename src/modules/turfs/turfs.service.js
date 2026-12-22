@@ -1,7 +1,7 @@
 import { toArray } from '#src/core/db/values.js';
 import { BadRequestError, NotFoundError } from '#src/core/errors/index.js';
 import { deleteFile, uploadFile } from '#src/infrastructure/storage.js';
-import { isOnSlotDate, toSlotDate } from '#src/modules/bookings/booking-date.js';
+import { isOnBookingDate } from '#src/modules/bookings/booking-date.js';
 import {
   BOOKING_STATUS,
   PUBLIC_BOOKING_FIELDS,
@@ -46,7 +46,7 @@ async function assertOwnerExists(ownerId) {
   }
 }
 
-async function uploadTurfImage(file, turfName) {
+export async function uploadTurfImage(file, turfName) {
   const { url } = await uploadFile({
     buffer: file.buffer,
     contentType: file.mimetype,
@@ -142,11 +142,10 @@ export const turfsService = {
 
   /** Public listing with today's free slots. "Today" is the UTC date, like the old route. */
   async browse(now = new Date()) {
-    const today = toSlotDate(now);
     const turfs = await turfsRepository.list();
     return turfs.map((turf) => {
       const bookedToday = bookingsOf(turf).filter(
-        (b) => isOnSlotDate(b.monthSlot, today) && isBlocking(b),
+        (b) => isOnBookingDate(b, now) && isBlocking(b),
       ).length;
       return browseItem(turf, {
         availableSlotsToday: Math.max(0, TOTAL_DAILY_SLOTS - bookedToday),

@@ -11,7 +11,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { config } from '#src/config/index.js';
 import { runTransaction } from '#src/core/db/transaction.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '#src/core/errors/index.js';
-import { inferSlotDate, isOnSlotDate, toSlotDate } from '#src/modules/bookings/booking-date.js';
+import { inferSlotDate, isOnBookingDate, toSlotDate } from '#src/modules/bookings/booking-date.js';
 import {
   BOOKING_STATUS,
   PAYOUT_STATUS,
@@ -158,10 +158,7 @@ export const v1Service = {
     const result = await runTransaction(async (tx) => {
       const all = await bookingsRepository.listByTurf(venueId, { tx });
       const taken = all.some(
-        (b) =>
-          isOnSlotDate(b.monthSlot, slotDate) &&
-          bookingMatchesSlot(b, slot) &&
-          isActiveBlocking(b, now),
+        (b) => isOnBookingDate(b, date) && bookingMatchesSlot(b, slot) && isActiveBlocking(b, now),
       );
       if (taken) return { conflict: true };
 
@@ -323,7 +320,7 @@ export const v1Service = {
     const slot = findSlotByTime(time);
     if (!slot) throw new BadRequestError('Unknown time slot');
     const slotDate = toSlotDate(date);
-    const onSlot = (b) => isOnSlotDate(b.monthSlot, slotDate) && bookingMatchesSlot(b, slot);
+    const onSlot = (b) => isOnBookingDate(b, date) && bookingMatchesSlot(b, slot);
     const isRemovableBlock = (b) =>
       b.status === BOOKING_STATUS.BLOCKED && !b.splitGroupId && !b.holdExpiresAt;
 

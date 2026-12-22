@@ -55,6 +55,16 @@ async function safely(task, log, what) {
   }
 }
 
+/**
+ * Dedup key of a tournament registration push, one per side: `tournament_reg:{registrationId}:
+ * {user | turf_owner}`. The stored notification is `{key}:{uid}`, so the player's and the
+ * owner's are two separate documents, each written once however often verify / webhook run.
+ */
+const tournamentRegKey = (p, side) => {
+  const id = p.registrationId ?? p.paymentId;
+  return id ? `tournament_reg:${id}:${side}` : null;
+};
+
 const ownerPhone = (owner) => owner?.raw.mobile || owner?.phone || owner?.raw.phoneNumber || null;
 
 export const bookingNotifications = {
@@ -124,17 +134,22 @@ export const bookingNotifications = {
   },
 
   /**
+   * The player who registered (push + WhatsApp) and the owner of the tournament's turf
+   * (push, stored in their notification list). Once per payment each.
    * @param {{ captainPhone?: string, captainName?: string, teamName: string,
    *           tournamentName: string, amount: number, paymentId: string, userUid?: string,
-   *           tournamentId?: string, teamId?: string }} p
+   *           tournamentId?: string, teamId?: string, registrationId?: string,
+   *           ownerId?: string | null,
+   *           turfId?: string | null, registeredTeams?: number, maxTeams?: number }} p
    */
   async tournamentRegistered(p, log = logger) {
+    void this.tournamentOwnerNotified(p, log);
     void pushNotifications.send(
       'tournament_registered',
       [{ uid: p.userUid ?? null, phone: p.userUid ? null : (p.captainPhone ?? null) }],
       tournamentPush.tournament_registered(p),
       {
-        once: p.paymentId ? `tournament_registered_${p.paymentId}` : null,
+        once: tournamentRegKey(p, 'user'),
         ref: { tournamentId: p.tournamentId ?? null },
         log,
       },
@@ -152,6 +167,35 @@ export const bookingNotifications = {
       log,
       'tournament',
     );
+  },
+
+  /**
+   * The turf owner of a tournament: a team registered. The owner is the tournament's ownerId,
+   * else the owner of its turfId. Tournaments linked to no turf have nobody to tell.
+   * Never throws.
+   */
+  async tournamentOwnerNotified(p, log = logger) {
+    try {
+      let ownerUid = p.ownerId ?? null;
+      if (!ownerUid && p.turfId) ownerUid = (await turfsRepository.findById(p.turfId))?.ownerId;
+      if (!ownerUid) {
+        log.debug({ tournamentId: p.tournamentId }, 'Tournament has no turf owner to notify');
+        return [];
+      }
+      return await pushNotifications.send(
+        'owner_tournament_registration',
+        [{ uid: ownerUid, kind: 'owner', role: 'owner' }],
+        tournamentPush.owner_tournament_registration(p),
+        {
+          once: tournamentRegKey(p, 'turf_owner'),
+          ref: { tournamentId: p.tournamentId ?? null, teamId: p.teamId ?? null },
+          log,
+        },
+      );
+    } catch (err) {
+      log.warn({ err, tournamentId: p.tournamentId }, 'Tournament owner notification failed');
+      return [];
+    }
   },
 
   /** @param {{ phone?: string, userUid?: string, name?: string, what: string, reason: string, amount: number, paymentId: string }} p */

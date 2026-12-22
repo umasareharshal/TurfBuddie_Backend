@@ -6,8 +6,11 @@
  *     for). The customer picks a slot on a date: booked at once (free trials) or after payment
  *     (paid trials, Razorpay, the place held while paying). A slot takes `capacity` bookings
  *     per date; the coach can cancel a date (bookings cancelled and refunded in full).
- *   - The coach can't make it -> proposes a new time; the customer accepts it in the app, or
- *     declines -> cancelled, "refund due", an admin refunds it.
+ *   - The coach can't make it -> proposes a new time (the old slot place is released, the new
+ *     time is held); the customer accepts it in the app (confirmed at the new time), or
+ *     declines / doesn't answer before it -> cancelled, refunded in full automatically through
+ *     the refund engine (refundStatus pending -> refunded via the Razorpay webhook; failed or
+ *     not paid through the platform -> an admin refunds it online or marks it paid offline).
  *   - The customer may cancel or reschedule until `cancelCutoffHours` before the start; on
  *     cancelling, `customerCancelRefundPercent` of the price is refunded automatically.
  *   - After the start the coach marks the trial completed or no-show (no refund).
@@ -110,13 +113,17 @@ export function blockedInterval(trial, now) {
 /**
  * Times other trials take on the coach's calendar. `occurrence` ({ slotId, start }): the trials
  * booked on that slot occurrence share it (its capacity limits them), so they are left out.
+ * A trial with a proposed new time no longer shares its old occurrence (its place there is
+ * released): the new time it blocks is checked like any other trial.
  */
-const busyOf = (trials, now, exceptId, occurrence) =>
+const sharesOccurrence = (t, occurrence) =>
+  Boolean(occurrence) &&
+  t.status !== TRIAL_STATUS.PROPOSED &&
+  inOccurrence(t, occurrence.slotId, occurrence.start);
+
+export const busyOf = (trials, now, exceptId, occurrence) =>
   trials
-    .filter(
-      (t) =>
-        t.id !== exceptId && !(occurrence && inOccurrence(t, occurrence.slotId, occurrence.start)),
-    )
+    .filter((t) => t.id !== exceptId && !sharesOccurrence(t, occurrence))
     .map((t) => blockedInterval(t, now))
     .filter(Boolean);
 
@@ -819,7 +826,7 @@ export const trialsService = {
 
   /**
    * Customer cancels: unpaid holds are released; confirmed trials until the cut-off, with the
-   * configured refund %; a coach's proposed time can always be declined (refund due).
+   * configured refund %; a coach's proposed time can always be declined (refunded in full).
    *
    * An unpaid trial goes through the payment's cancel (POST /api/payments/:id/cancel does the
    * same): Razorpay is asked first, because the money may already have gone through while the
@@ -953,27 +960,70 @@ export const trialsService = {
     return this.getMine(uid, trialId, now);
   },
 
-  /** Customer accepts the coach's proposed time. */
-  async acceptProposal(uid, trialId, log = logger, now = new Date()) {
+  /**
+   * Customer accepts the coach's proposed time: the trial is confirmed at that time. Runs under
+   * the coach's lock, so it cannot race the coach proposing another time or cancelling, the
+   * lapse job, or another booking: the time must still be free (the proposal held it; a class
+   * added since would make it 409, and the customer can decline instead). The old slot place
+   * was already released when the coach proposed.
+   * @param {{ proposedStart?: Date }} [expected] the proposal the customer saw: 409 when the
+   *   coach changed it meanwhile
+   */
+  async acceptProposal(uid, trialId, log = logger, now = new Date(), expected = {}) {
     const trial = await ownTrial(uid, trialId);
     if (trial.status !== TRIAL_STATUS.PROPOSED || !trial.proposedStart) {
       throw new ConflictError('There is no new time to accept for this trial.');
     }
-    if (trial.proposedStart <= now) {
-      throw new ConflictError('The proposed time has passed. Please cancel or contact the coach.');
-    }
-    await trialsRepository.update(trial.id, {
-      status: TRIAL_STATUS.CONFIRMED,
-      start: trial.proposedStart,
-      slotId: null, // a time of its own, no longer a place on the slot
-      proposedStart: null,
-      reminderSentAt: null,
+    const settings = await getTrialSettings();
+    const accepted = await runTransaction(async (tx) => {
+      await trialsRepository.readCoachLock(trial.coachId, tx);
+      const trials = await trialsRepository.listByCoach(trial.coachId, { tx });
+      const current = trials.find((t) => t.id === trial.id);
+      if (current?.status !== TRIAL_STATUS.PROPOSED || !current.proposedStart) {
+        throw changedMeanwhile();
+      }
+      if (
+        expected.proposedStart &&
+        expected.proposedStart.getTime() !== current.proposedStart.getTime()
+      ) {
+        throw new ConflictError(
+          `The coach changed the proposed time to ${formatIst(current.proposedStart)}. ` +
+            'Please check it and accept again.',
+        );
+      }
+      if (current.proposedStart <= now) {
+        throw new ConflictError(
+          'The proposed time has passed. Please cancel or contact the coach.',
+        );
+      }
+      const planTimes = await planBusy(trial.coachId, settings, now, { tx });
+      checkCoachFree(current.proposedStart, current.durationMinutes, trials, planTimes, now, {
+        exceptId: current.id,
+      });
+      await trialsRepository.update(
+        current.id,
+        {
+          status: TRIAL_STATUS.CONFIRMED,
+          start: current.proposedStart,
+          slotId: null, // a time of its own, no longer a place on the slot
+          proposedStart: null,
+          proposalReason: null,
+          reminderSentAt: null,
+          outcomeReminderSentAt: null,
+        },
+        { tx },
+      );
+      trialsRepository.touchCoachLock(trial.coachId, tx);
+      return { ...current, status: TRIAL_STATUS.CONFIRMED, start: current.proposedStart };
     });
-    await trialNotifications.changedForCoach(
-      trial,
-      `the customer accepted the new time ${formatIst(trial.proposedStart)}`,
-      log,
-    );
+    await Promise.all([
+      trialNotifications.changedForCoach(
+        accepted,
+        `the customer accepted the new time ${formatIst(accepted.start)}`,
+        log,
+      ),
+      trialNotifications.rescheduleConfirmed(accepted, log),
+    ]);
     return this.getMine(uid, trialId, now);
   },
 
@@ -1066,6 +1116,15 @@ export const trialsService = {
     const proposedStart = await runTransaction(async (tx) => {
       await trialsRepository.readCoachLock(coach.id, tx);
       const trials = await trialsRepository.listByCoach(coach.id, { tx });
+      // Checked again under the lock: a trial cancelled or declined meanwhile must not come back.
+      const current = trials.find((t) => t.id === trial.id);
+      if (
+        !current ||
+        ![TRIAL_STATUS.CONFIRMED, TRIAL_STATUS.PROPOSED].includes(current.status) ||
+        (current.status === TRIAL_STATUS.CONFIRMED && current.start <= now)
+      ) {
+        throw changedMeanwhile();
+      }
       const next = checkProposedStart(
         body,
         trial.durationMinutes,

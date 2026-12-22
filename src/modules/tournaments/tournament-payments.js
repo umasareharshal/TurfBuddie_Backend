@@ -151,6 +151,11 @@ async function onFulfilled(payment, result, log = logger) {
       userUid: registration.userUid ?? undefined,
       tournamentId: registration.tournamentId,
       teamId: result?.teamId ?? registration.raw.teamId ?? undefined,
+      registrationId: payment.referenceSubId,
+      ownerId: tournament?.ownerId ?? null,
+      turfId: tournament?.turfId ?? null,
+      registeredTeams: tournament?.registeredTeams ?? null,
+      maxTeams: tournament?.maxTeams ?? null,
     },
     log,
   );

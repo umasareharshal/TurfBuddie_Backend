@@ -96,3 +96,37 @@ export function isOnSlotDate(monthSlot, slotDate) {
     parsed.month.toLowerCase() === slotDate.month.toLowerCase()
   );
 }
+
+/** "YYYY-MM-DD" of a Date, a "YYYY-MM-DD" string or an ISO date-time, or null. */
+export function toIsoDay(input) {
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
+  const date = toDate(input);
+  return date ? date.toISOString().slice(0, 10) : null;
+}
+
+/**
+ * The date ("YYYY-MM-DD") a stored monthSlot ("23 May") is played on, with the year inferred
+ * from `reference` (when the booking was made; for a new booking: now). See inferSlotDate.
+ */
+export function slotDayOf(monthSlot, reference = new Date()) {
+  const inferred = inferSlotDate(monthSlot, reference);
+  return inferred ? inferred.toISOString().slice(0, 10) : null;
+}
+
+/**
+ * Whether a stored booking is played on `date` ("YYYY-MM-DD"). monthSlot has no year, so the
+ * year is inferred from when the booking was made (`bookingDate`): a booking for "20 Dec" made
+ * last December does not take this December's hour. Entries without a bookingDate (no year to
+ * tell) match on day and month alone, the safe side for availability.
+ *
+ * Every availability check uses this (orders, cart, public availability, slot bookings, the
+ * owner / admin schedule, v1, the WhatsApp bot), so customers and owners always agree on
+ * whether an hour is free.
+ */
+export function isOnBookingDate(booking, date) {
+  const day = toIsoDay(date);
+  if (!day || !isOnSlotDate(booking?.monthSlot, toSlotDate(day))) return false;
+  if (!booking.bookingDate) return true;
+  const played = slotDayOf(booking.monthSlot, booking.bookingDate);
+  return !played || played === day;
+}

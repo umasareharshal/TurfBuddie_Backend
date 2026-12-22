@@ -7,8 +7,8 @@
  *
  * Lifecycle (a free trial is confirmed at once, a paid one when the payment arrives):
  *
- *   awaiting_payment --paid--> confirmed --coach proposes--> proposed --customer accepts--> confirmed
- *        |                       |   \                            \--customer declines--> cancelled (refund due)
+ *   awaiting_payment --paid--> confirmed --coach proposes--> proposed --customer accepts--> confirmed (new time)
+ *        |                       |   \                            \--customer declines--> cancelled (refunded in full)
  *        |                       |    \--customer cancels (before cut-off)--> cancelled (refund % from settings)
  *        |                       \--after the start: coach marks--> completed | no_show
  *        |                            (not marked: the coach is reminded `outcomeReminderMinutesAfter`
@@ -24,7 +24,8 @@
  * (`showCoachPlans`), and with COACHING_PLAN_PURCHASE=coach the coach sells the plan offline.
  *   free trials start at confirmed.
  *
- * Times that block the coach: confirmed and proposed trials, and awaiting_payment trials until
+ * Times that block the coach: confirmed trials, proposed trials (at the proposed time; their
+ * place on the old slot occurrence is released at once), and awaiting_payment trials until
  * their hold expires.
  *
  * A paid trial's payment is `payments/{trialId}` (payments platform, purpose coaching_trial);

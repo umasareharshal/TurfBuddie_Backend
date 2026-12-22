@@ -17,6 +17,7 @@ import {
 import { logger } from '#src/core/logger.js';
 import { ownersRepository } from '#src/modules/owners/owners.repository.js';
 import { maskPhone } from '#src/modules/users/phone.js';
+import { ACCOUNT_STATUS } from '#src/modules/users/user.model.js';
 import { usersRepository } from '#src/modules/users/users.repository.js';
 
 import { authAccounts, isFirebaseAuthError } from './auth-accounts.js';
@@ -70,9 +71,15 @@ function checkCode(phone, code, now = Date.now()) {
   });
 }
 
+export const DEACTIVATED_MESSAGE = 'This account has been deactivated. Contact support for help.';
+
 /** The player profile using this number, or null. Two profiles -> 409 (V7). */
 async function findExistingUser(phone) {
   const users = await usersRepository.listByPhone(phone);
+  // A deactivated profile still owns its number: no new account is made for it.
+  if (users.some((u) => u.accountStatus === ACCOUNT_STATUS.DEACTIVATED)) {
+    throw new ForbiddenError(DEACTIVATED_MESSAGE);
+  }
   if (users.length > 1) {
     throw new ConflictError(
       'More than one account uses this number. Please log in with your email.',
@@ -82,10 +89,12 @@ async function findExistingUser(phone) {
 }
 
 /**
- * Owners, admins and coaches keep logging in with email (V5, V6); unverified emails first (V4).
+ * Deactivated accounts get no token (Firebase would refuse it anyway); owners, admins and
+ * coaches keep logging in with email (V5, V6); unverified emails first (V4).
  * (Owner numbers are refused before this, in resolveAccount.)
  */
 async function assertPhoneLoginAllowed(uid, account) {
+  if (account?.disabled) throw new ForbiddenError(DEACTIVATED_MESSAGE);
   if (await ownersRepository.findById(uid)) {
     throw new ForbiddenError('Owner accounts must log in with email.');
   }

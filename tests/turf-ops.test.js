@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => {
   const db = { turfs: new Map(), slots: new Map(), users: new Map() };
+  const notified = []; // [kind, payload] from role-notifications.js
   const fakeAuth = {
     async verifyIdToken(token) {
       const match = /^test:(admin|owner|user):(.+)$/.exec(token);
@@ -19,13 +20,19 @@ const state = vi.hoisted(() => {
       };
     },
   };
-  return { db, fakeAuth };
+  return { db, fakeAuth, notified };
 });
 
 vi.mock('#src/infrastructure/firebase.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminAuth: () => state.fakeAuth,
   getDb: () => ({ runTransaction: (work) => work({}) }),
+}));
+vi.mock('#src/modules/notifications/role-notifications.js', () => ({
+  roleNotifications: {
+    offlineBookingCreated: async (x) => state.notified.push(['offline', x]),
+    slotsChanged: async (action, x) => state.notified.push([action, x]),
+  },
 }));
 vi.mock('#src/modules/owners/owners.repository.js', () => ({
   ownersRepository: { findById: async () => null },
@@ -170,6 +177,7 @@ const pendingHold = (timeSlot, minutes = 20) => ({
 });
 
 beforeEach(() => {
+  state.notified.length = 0;
   state.db.turfs.clear();
   state.db.slots.clear();
   state.db.users.clear();
@@ -575,5 +583,46 @@ describe('customer lookup', () => {
       .query({ phone: '9111111111' })
       .set(OWNER_AUTH);
     expect(none.body.data.customer).toBeNull();
+  });
+});
+
+describe('notifications', () => {
+  it('owner actions notify the admins side, admin actions the owner (with who did it)', async () => {
+    expect((await disable(['10 AM - 11 AM'], OWNER_AUTH, { reason: 'Rain' })).status).toBe(200);
+    expect((await enable(['10 AM - 11 AM'], ADMIN, `/api/admin/turfs/${TURF}`)).status).toBe(200);
+    const registered = await offline({ customer: { type: 'registered', userUid: PLAYER } });
+    expect(registered.status).toBe(201);
+
+    expect(state.notified).toEqual([
+      [
+        'disabled',
+        expect.objectContaining({
+          turfId: TURF,
+          ownerId: OWNER,
+          actorRole: 'owner',
+          actorUid: OWNER,
+          date: DAY,
+          timeSlots: ['10 AM - 11 AM'],
+          reason: 'Rain',
+        }),
+      ],
+      ['enabled', expect.objectContaining({ actorRole: 'admin', timeSlots: ['10 AM - 11 AM'] })],
+      [
+        'offline',
+        expect.objectContaining({
+          bookingId: registered.body.data.booking.id,
+          customerUid: PLAYER,
+          paymentStatus: 'paid',
+          amount: 1200,
+          actorRole: 'owner',
+          timeSlots: ['6 PM - 7 PM'],
+        }),
+      ],
+    ]);
+  });
+
+  it('an enable that opens nothing passes an empty list (role-notifications then pushes nothing)', async () => {
+    expect((await enable(['11 AM - 12 PM'])).status).toBe(200);
+    expect(state.notified).toEqual([['enabled', expect.objectContaining({ timeSlots: [] })]]);
   });
 });

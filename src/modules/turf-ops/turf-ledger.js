@@ -5,7 +5,7 @@
  * every read, so it can never drift from the bookings. Pure functions.
  */
 import { inferSlotDate, parseMonthSlot } from '#src/modules/bookings/booking-date.js';
-import { BOOKING_STATUS } from '#src/modules/bookings/booking.model.js';
+import { BOOKING_STATUS, normalizeBooking } from '#src/modules/bookings/booking.model.js';
 
 import { normalizeHourLabel, startHour } from './turf-schedule.js';
 
@@ -193,5 +193,40 @@ export function summarize(rows) {
         ...totals(list),
       }))
       .sort((a, b) => b.revenue.total - a.revenue.total),
+  };
+}
+
+/**
+ * Booking counts of one turf from its stored `Turfs.timeSlots` (online orders, slot-booking
+ * mirrors, offline bookings: the same entries the ledger reads), for the owner's turf list and
+ * turf details. `today` is the India date ("YYYY-MM-DD").
+ * @param {{ id: string, name?: string | null, ownerId?: string | null }} turf
+ * @param {object[]} legacyRaws the turf's stored timeSlots
+ */
+export function bookingStats(turf, legacyRaws, today, now = new Date()) {
+  const entries = legacyRaws
+    .filter((raw) => raw && typeof raw === 'object')
+    .map((raw) => Object.assign(normalizeBooking(raw, turf.id), { turfName: turf.name ?? null }));
+  const rows = toLedger(entries, new Map([[turf.id, turf]]), now);
+  const todays = rows.filter((r) => r.date === today);
+  const upcoming = rows.filter(
+    (r) => r.date && r.date >= today && r.payment.status !== LEDGER_PAYMENT.CANCELLED,
+  );
+  const live = (list) => list.filter((r) => r.payment.status !== LEDGER_PAYMENT.CANCELLED);
+  const sum = (list) => round2(list.reduce((s, r) => s + r.payment.amount, 0));
+  return {
+    today: {
+      date: today,
+      bookings: live(todays).length,
+      online: live(todays).filter((r) => r.source === BOOKING_SOURCE.ONLINE).length,
+      offline: live(todays).filter((r) => r.source === BOOKING_SOURCE.OFFLINE).length,
+      slotsBooked: live(todays).reduce((s, r) => s + r.slotCount, 0),
+      cancelled: todays.length - live(todays).length,
+      revenue: sum(live(todays)),
+    },
+    upcoming: {
+      bookings: upcoming.length,
+      slotsBooked: upcoming.reduce((s, r) => s + r.slotCount, 0),
+    },
   };
 }

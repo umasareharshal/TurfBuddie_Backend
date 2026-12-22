@@ -7,12 +7,7 @@
  * Pure functions: no Firestore, no clock (callers pass `now`).
  */
 import { toIst } from '#src/modules/coaching/trial-time.js';
-import {
-  inferSlotDate,
-  isOnSlotDate,
-  sameSlotLabel,
-  toSlotDate,
-} from '#src/modules/bookings/booking-date.js';
+import { isOnBookingDate, sameSlotLabel } from '#src/modules/bookings/booking-date.js';
 import { BOOKING_STATUS, isActiveBlocking } from '#src/modules/bookings/booking.model.js';
 import { parseSlotLabel } from '#src/modules/turf-bookings/turf-slots.js';
 
@@ -53,12 +48,7 @@ export function gridLabels(startHourOfDay, endHourOfDay) {
  * Whether a stored entry is for this India date ("YYYY-MM-DD"). monthSlot has no year, so the
  * year is inferred from when the booking was made (an old "19 Dec" does not block next year).
  */
-export function isOnDate(booking, date) {
-  if (!isOnSlotDate(booking.monthSlot, toSlotDate(date))) return false;
-  if (!booking.bookingDate) return true;
-  const inferred = inferSlotDate(booking.monthSlot, booking.bookingDate);
-  return !inferred || inferred.toISOString().slice(0, 10) === date;
-}
+export const isOnDate = (booking, date) => isOnBookingDate(booking, date);
 
 /** A block the owner / admin can lift: no hold expiry, not a split-payment hold. */
 export const isManualBlock = (b) =>

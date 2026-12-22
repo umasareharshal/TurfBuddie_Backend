@@ -17,12 +17,13 @@ import {
   toIst,
 } from '#src/modules/coaching/trial-time.js';
 import {
+  acceptProposalBody,
   requestTrialBody,
   trialSettingsBody,
   trialSlotBody,
   trialSlotPatchBody,
 } from '#src/modules/coaching/trials.schema.js';
-import { blockedInterval, trialViews } from '#src/modules/coaching/trials.service.js';
+import { blockedInterval, busyOf, trialViews } from '#src/modules/coaching/trials.service.js';
 
 const at = (date, time) => fromIst(date, time);
 const SAT = '2026-12-05'; // a Saturday
@@ -109,6 +110,34 @@ describe('trial rules', () => {
     for (const status of ['cancelled', 'expired', 'completed', 'no_show']) {
       expect(blockedInterval(trial({ status }), now)).toBeNull();
     }
+  });
+
+  it('releases the old slot place of a proposed trial but keeps its new time busy', () => {
+    const occurrence = { slotId: 'slot1', start: at(SAT, '07:00') };
+    // A booked customer shares the occurrence (its capacity limits them): not "busy".
+    expect(busyOf([trial({ id: 't1', slotId: 'slot1' })], now, undefined, occurrence)).toEqual([]);
+    // Moved by the coach to 07:30: its place at 07:00 is free, but 07:30-08:30 is taken, so a
+    // new booking on the 07:00 occurrence (overlapping it) sees the coach busy.
+    const moved = trial({
+      id: 't1',
+      slotId: 'slot1',
+      status: 'proposed',
+      proposedStart: at(SAT, '07:30'),
+    });
+    expect(placesTaken([moved], 'slot1', at(SAT, '07:00'), now)).toBe(0);
+    expect(busyOf([moved], now, undefined, occurrence)).toEqual([
+      { start: at(SAT, '07:30'), end: at(SAT, '08:30') },
+    ]);
+  });
+
+  it('reads the proposal the customer saw when accepting it (optional)', () => {
+    expect(acceptProposalBody.parse(undefined)).toEqual({});
+    expect(acceptProposalBody.parse({ proposedStart: '' })).toEqual({ proposedStart: undefined });
+    expect(acceptProposalBody.parse({ proposedStart: '2026-12-05T12:00:00.000Z' })).toEqual({
+      proposedStart: new Date('2026-12-05T12:00:00.000Z'),
+    });
+    expect(acceptProposalBody.safeParse({ proposedStart: 'tomorrow' }).success).toBe(false);
+    expect(acceptProposalBody.safeParse({ other: 1 }).success).toBe(false);
   });
 
   it('tells the app whether the customer may still cancel or reschedule (4 h cut-off)', () => {

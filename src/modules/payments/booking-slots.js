@@ -1,9 +1,10 @@
 /** Slot helpers shared by checkout and split payments. */
 import { BadRequestError } from '#src/core/errors/index.js';
 import {
-  isOnSlotDate,
+  isOnBookingDate,
   parseMonthSlot,
   sameSlotLabel,
+  slotDayOf,
   toSlotDate,
 } from '#src/modules/bookings/booking-date.js';
 import { isActiveBlocking } from '#src/modules/bookings/booking.model.js';
@@ -24,15 +25,22 @@ export function resolveSlotDay({ date, daySlot, monthSlot }) {
   return { daySlot, monthSlot };
 }
 
-/** Is `label` on the day `monthSlot` taken by an active booking (other than `ignore`)? */
-export function slotTaken(bookings, monthSlot, label, ignore = () => false) {
-  const day = parseMonthSlot(monthSlot);
+/**
+ * Is `label` on the day `monthSlot` taken by an active booking (other than `ignore`)?
+ * The day is the next `monthSlot` from `now` (bookings are made for the coming days), and each
+ * stored booking is matched with its own year (isOnBookingDate), the same rule the owner /
+ * admin schedule and slot bookings use: last year's booking on that day and hour no longer
+ * takes it.
+ */
+export function slotTaken(bookings, monthSlot, label, ignore = () => false, now = new Date()) {
+  if (!parseMonthSlot(monthSlot)) return false;
+  const day = slotDayOf(monthSlot, now);
   return bookings.some(
     (b) =>
       !ignore(b) &&
-      isOnSlotDate(b.monthSlot, day) &&
+      isOnBookingDate(b, day) &&
       sameSlotLabel(b.timeSlot, label) &&
-      isActiveBlocking(b),
+      isActiveBlocking(b, now),
   );
 }
 

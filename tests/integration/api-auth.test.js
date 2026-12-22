@@ -92,6 +92,8 @@ const PHONE = {
   SMS_LOGIN: '+919000000107',
   LINKED_ELSEWHERE: '+919000000108',
   ATTEMPTS: '+919000000109',
+  DEACTIVATED: '+919000000110',
+  DISABLED_ONLY: '+919000000111',
 };
 const UID = {
   EXISTING: 'testAuthUidExisting000001',
@@ -104,6 +106,8 @@ const UID = {
   OTHER: 'testAuthUidOther000000001',
   SMS: 'testAuthUidSmsLogin000001',
   NO_PROFILE: 'testAuthUidNoProfile00001',
+  DEACTIVATED: 'testAuthUidDeactivated001',
+  DISABLED_ONLY: 'testAuthUidDisabledOnly01',
 };
 
 const users = () => collection(COLLECTIONS.USERS);
@@ -198,6 +202,27 @@ beforeAll(async () => {
     uid: UID.OTHER,
     phoneNumber: PHONE.LINKED_ELSEWHERE,
     emailVerified: true,
+  });
+  // V15: profile deactivated after an account deletion request (Firebase account disabled)
+  await users().doc(UID.DEACTIVATED).set({
+    uid: UID.DEACTIVATED,
+    name: 'Deactivated',
+    phoneE164: PHONE.DEACTIVATED,
+    emailVerified: true,
+    accountStatus: 'deactivated',
+  });
+  accounts.set(UID.DEACTIVATED, {
+    uid: UID.DEACTIVATED,
+    phoneNumber: PHONE.DEACTIVATED,
+    emailVerified: true,
+    disabled: true,
+  });
+  // V16: disabled Firebase account owning the number, no profile
+  accounts.set(UID.DISABLED_ONLY, {
+    uid: UID.DISABLED_ONLY,
+    phoneNumber: PHONE.DISABLED_ONLY,
+    emailVerified: true,
+    disabled: true,
   });
 });
 
@@ -346,6 +371,8 @@ describe('POST /api/auth/whatsapp/verify-otp', () => {
       409,
       'This number is linked to another account. Please log in with your email.',
     ],
+    ['V15', 'DEACTIVATED', 403, 'This account has been deactivated. Contact support for help.'],
+    ['V16', 'DISABLED_ONLY', 403, 'This account has been deactivated. Contact support for help.'],
   ])('%s: refuses %s', async (_case, key, status, error) => {
     const accountsBefore = state.accounts.size;
     const res = await verifyOtp({ phone: PHONE[key], code: await freshCode(PHONE[key]) });

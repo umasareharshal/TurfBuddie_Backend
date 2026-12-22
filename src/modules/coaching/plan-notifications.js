@@ -162,7 +162,7 @@ async function push(event, who, enrollment, extra, log) {
     const coach = enrollment.coachId
       ? await coachesRepository.findById(enrollment.coachId).catch(() => null)
       : null;
-    recipient = coach?.uid ? { uid: coach.uid } : null;
+    recipient = coach?.uid ? { uid: coach.uid, role: 'coach' } : null;
   }
   return pushNotifications.send(event, [recipient], planPush[event](enrollment, extra), {
     ref: { enrollmentId: enrollment.id },

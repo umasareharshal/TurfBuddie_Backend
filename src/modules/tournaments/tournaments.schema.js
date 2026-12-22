@@ -20,6 +20,8 @@ export const createTournamentBody = z
     registrationFee: z.coerce.number().nonnegative(),
     prizePool: z.coerce.number().nonnegative().optional(),
     org: orgSchema.optional(),
+    // The turf it is played at: its owner is notified of every team registration.
+    turfId: z.string().trim().min(1).max(128).optional(),
     startDate: z.coerce.date(),
     endDate: z.coerce.date(),
   })
@@ -27,6 +29,11 @@ export const createTournamentBody = z
     message: 'endDate must not be before startDate',
     path: ['endDate'],
   });
+
+/** PATCH /api/tournaments/:id/turf (admin): link a tournament to the turf it is played at. */
+export const linkTurfBody = z
+  .object({ turfId: z.string({ error: 'turfId is required' }).trim().min(1).max(128) })
+  .strict();
 
 const player = z.union([
   z

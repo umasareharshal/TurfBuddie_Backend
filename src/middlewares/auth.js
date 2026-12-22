@@ -5,10 +5,19 @@
  *
  * Roles come from Firebase custom claims: `{ admin: true }`, `{ role: 'owner' }` and
  * `{ role: 'coach' }`.
+ *
+ * Every guard checks revocation: a token of a disabled account (deactivated after a deletion
+ * request) answers 401 ACCOUNT_DEACTIVATED, a token issued before revokeRefreshTokens() 401.
+ * Token refresh itself happens at Firebase, which refuses disabled accounts and revoked
+ * refresh tokens, so a deactivated user cannot get a new ID token either.
  * Owners created before the claim existed are recognised by their `owners/{uid}` document
  * until `npm run auth:backfill-owner-claims` (or GET /api/auth/me) has set their claim.
  */
-import { ForbiddenError, UnauthorizedError } from '#src/core/errors/index.js';
+import {
+  AccountDeactivatedError,
+  ForbiddenError,
+  UnauthorizedError,
+} from '#src/core/errors/index.js';
 import { getAdminAuth } from '#src/infrastructure/firebase.js';
 import { ownersRepository } from '#src/modules/owners/owners.repository.js';
 
@@ -50,20 +59,33 @@ function bearerToken(req) {
   return header.slice('Bearer '.length).trim() || null;
 }
 
+const authErrorCode = (err) => err?.code ?? err?.errorInfo?.code;
+
 /**
  * Resolves the caller from the Bearer token. Returns null when no token was sent.
- * Throws UnauthorizedError when a token was sent but is invalid or expired.
- * @param {{ checkRevoked?: boolean }} options checkRevoked: also reject revoked sessions
- *   (one extra call to Firebase; used on admin and owner routes)
+ * Throws UnauthorizedError when a token was sent but is invalid, expired or revoked, and
+ * AccountDeactivatedError when its Firebase account is disabled (deactivated by an admin).
+ * @param {{ checkRevoked?: boolean }} options checkRevoked (default true): also reject revoked
+ *   sessions and disabled accounts (one extra call to Firebase). Without it an ID token of a
+ *   deactivated account would keep working until it expires (up to 1 hour).
  * @returns {Promise<AuthIdentity | null>}
  */
-export async function resolveIdentity(req, { checkRevoked = false } = {}) {
+export async function resolveIdentity(req, { checkRevoked = true } = {}) {
   const token = bearerToken(req);
   if (!token) return null;
   try {
     return toIdentity(await getAdminAuth().verifyIdToken(token, checkRevoked));
   } catch (err) {
-    req.log?.debug({ code: err?.code }, 'Rejected Firebase ID token');
+    const code = authErrorCode(err);
+    // Only Firebase token errors (auth/*) mean a bad token. Anything else (missing or invalid
+    // credentials, SDK init failure) is a server fault: rethrow so it answers 500 and is logged,
+    // instead of hiding behind "Invalid or expired token".
+    if (typeof code !== 'string' || !code.startsWith('auth/')) throw err;
+    req.log?.debug({ code }, 'Rejected Firebase ID token');
+    if (code === 'auth/user-disabled') throw new AccountDeactivatedError();
+    if (code === 'auth/id-token-revoked') {
+      throw new UnauthorizedError('Your session has ended. Please log in again.');
+    }
     throw new UnauthorizedError('Invalid or expired token');
   }
 }
@@ -75,12 +97,16 @@ async function withLegacyOwnerRole(identity) {
   return owner ? { ...identity, role: 'owner', ownerClaimMissing: true } : identity;
 }
 
-/** Sets `req.auth` to the caller, or null for anonymous requests. Invalid tokens count as anonymous. */
+/**
+ * Sets `req.auth` to the caller, or null for anonymous requests. Invalid tokens count as
+ * anonymous; server faults (e.g. missing Firebase credentials) still fail the request.
+ */
 export function optionalAuth(options) {
   return async (req, _res, next) => {
     try {
       req.auth = await resolveIdentity(req, options);
-    } catch {
+    } catch (err) {
+      if (!(err instanceof UnauthorizedError || err instanceof AccountDeactivatedError)) throw err;
       req.auth = null;
     }
     next();

@@ -288,6 +288,11 @@ export const tournamentRegistrationService = {
             userUid: stored.userUid ?? stored.registeredBy ?? undefined,
             tournamentId: pending.tournamentId,
             teamId,
+            registrationId: orderId,
+            ownerId: tournament.ownerId ?? null,
+            turfId: tournament.turfId ?? null,
+            registeredTeams: (tournament.registeredTeams ?? 0) + 1,
+            maxTeams: tournament.maxTeams ?? null,
           },
         };
       });

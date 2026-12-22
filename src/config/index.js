@@ -188,6 +188,13 @@ export const config = Object.freeze({
       androidChannelId: env.PUSH_ANDROID_CHANNEL_ID,
       maxDevicesPerUser: env.PUSH_MAX_DEVICES_PER_USER,
     }),
+    /** In-app notification list (notificationInbox). See docs/push-notifications.md. */
+    inbox: Object.freeze({
+      enabled: env.ENABLE_NOTIFICATION_INBOX,
+      retentionDays: env.NOTIFICATION_RETENTION_DAYS,
+    }),
+    /** Owner-side events also pushed to admins. */
+    adminEvents: Object.freeze([...env.ADMIN_NOTIFICATION_EVENTS]),
     /** Reminder pushes (`npm run notifications:jobs`); 0 / false = off. */
     reminders: Object.freeze({
       bookingMinutes: env.BOOKING_REMINDER_MINUTES,
