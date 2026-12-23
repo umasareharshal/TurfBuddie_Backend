@@ -1,7 +1,9 @@
 # CI/CD workflow
 
-GitHub Actions runs every quality and security check on pull requests and on `develop` and
-`main`, and publishes releases from version tags on `main`. PR workflows never deploy.
+GitHub Actions runs every quality and security check on pull requests, on `develop` and on
+release tags. It deploys `develop` to dev, and a version tag `vX.Y.Z` on `main` to prod (then
+publishes that GitHub Release), on AWS Lightsail once those checks pass. Merging into `main`
+does not deploy. PR workflows never deploy.
 
 ## Overview
 
@@ -18,27 +20,32 @@ feature branch ── push ──► Pull request to develop   (hotfix/* and the
                                          ▼
                  all checks green + conversations resolved (+ approval)
                                          ▼
-                 squash merge to develop ──► CI + Security run on develop ──► deploy DEV (phase 7)
+                 squash merge to develop ──► Deploy: CI + Security ──► image scan ──► dev
                                          ▼
-                 release PR develop → main (merge commit) ──► CI + Security run on main
+                 release PR develop → main (merge commit)   (no deploy)
                                          ▼
-                 tag vX.Y.Z ──► Release: verify ──► GitHub Release ──► deploy production (phase 7)
+                 tag vX.Y.Z on main ──► Deploy: check tag + CI + Security ──► image scan ──► prod
+                                         ──► GitHub Release
 ```
 
 ## Workflows
 
-| File                             | Trigger                                                             | Jobs (check names)                                                                 | Permissions                                                 |
-| -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `.github/workflows/ci.yml`       | PR, push to `main`/`develop`, manual                                | Lint and format · Unit tests (Node 22/24) · Integration tests (manual runs only)   | read                                                        |
-| `.github/workflows/security.yml` | PR, push to `main`/`develop`, Mondays 08:00 IST (on `main`), manual | SAST (Semgrep) · Dependencies and licenses (Trivy, npm audit) · Secrets (Gitleaks) | read (+ `security-events: write` for optional SARIF upload) |
-| `.github/workflows/release.yml`  | Tag `vX.Y.Z` pushed                                                 | Verify release · Publish GitHub Release                                            | read; publish job `contents: write`                         |
-| `.github/dependabot.yml`         | Weekly                                                              | Update PRs for npm and GitHub Actions, into `develop`                              | -                                                           |
+| File                             | Trigger                                                                       | Jobs (check names)                                                                                       | Permissions                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `.github/workflows/ci.yml`       | PR, manual; on `develop` and release tags called by Deploy                    | Lint and format · Unit tests (Node 22/24) · Integration tests (manual runs only)                         | read                                                                         |
+| `.github/workflows/security.yml` | PR, manual, Mondays 08:00 IST (on `main`); on `develop`/tags called by Deploy | SAST (Semgrep) · Dependencies and licenses (Trivy, npm audit) · Secrets (Gitleaks)                       | read (+ `security-events: write` for optional SARIF upload)                  |
+| `.github/workflows/deploy.yml`   | Push to `develop`, tag `vX.Y.Z`, manual                                       | Check release tag · CI · Security · Build, scan and deploy (dev or prod) · Publish GitHub Release (tags) | read; deploy job `id-token: write` (AWS OIDC); release job `contents: write` |
+| `.github/dependabot.yml`         | Weekly                                                                        | Update PRs for npm, GitHub Actions and the Docker base image, into `develop`                             | -                                                                            |
 
 Supporting files:
 
 | File                                  | Purpose                                                         |
 | ------------------------------------- | --------------------------------------------------------------- |
 | `.github/scripts/security-report.mjs` | Turns scanner JSON into a summary table, annotations, pass/fail |
+| `.github/scripts/lightsail-deploy.sh` | Pushes the image and deploys it, keeping the service's settings |
+| `.github/scripts/health-check.sh`     | Waits for `GET /health` to answer 200 after a deploy            |
+| `Dockerfile`, `.dockerignore`         | Production image (only `src/`, `scripts/`, runtime packages)    |
+| `infra/github-deploy-roles.yml`       | CloudFormation: GitHub OIDC and the dev / prod deploy roles     |
 | `trivy.yaml`, `.trivyignore`          | Trivy scanners, skipped paths, license policy, exceptions       |
 | `.semgrepignore`                      | Paths Semgrep skips (tests, docs, Postman)                      |
 | `.gitleaks.toml`, `.gitleaksignore`   | Gitleaks rules and false-positive fingerprints                  |
@@ -125,7 +132,8 @@ Creating the CI service account (Google Cloud console, project `turfbuddie-dev`)
 **Settings > Actions > General**
 
 - Actions permissions: allow actions created by GitHub and **select non-GitHub actions**; the
-  workflows only use `actions/*` and `github/codeql-action`.
+  workflows only use `actions/*`, `github/codeql-action` and
+  `aws-actions/configure-aws-credentials` (deploy).
 - Workflow permissions: **Read repository contents** (default token read-only).
 - Allow GitHub Actions to create and approve pull requests: **off**.
 - Fork pull request workflows: require approval for all outside collaborators.
@@ -197,13 +205,16 @@ node .github/scripts/security-report.mjs trivy trivy.json
 
 ## Updating tools
 
-Dependabot updates the pinned Actions. The scanners are pinned in `security.yml` (`env:` block)
-and are updated by hand, monthly:
+Dependabot updates the pinned Actions and the Dockerfile base image. The scanners are pinned in
+`security.yml` (`env:` block), and Trivy (same version) and `lightsailctl` in `deploy.yml`; they
+are updated by hand, monthly:
 
 1. Pick a release that is at least a week old (newer releases have caused supply-chain incidents).
 2. **Trivy / Gitleaks:** download `..._checksums.txt` from the release page, take the line for
-   the Linux x64 archive, update `TRIVY_VERSION`/`TRIVY_SHA256` or
-   `GITLEAKS_VERSION`/`GITLEAKS_SHA256`.
+   the Linux x64 archive, update `TRIVY_VERSION`/`TRIVY_SHA256` (in `security.yml` and
+   `deploy.yml`) or `GITLEAKS_VERSION`/`GITLEAKS_SHA256`. Same for `lightsailctl`
+   (`LIGHTSAILCTL_VERSION`/`LIGHTSAILCTL_SHA256` in `deploy.yml`, the `linux_amd64` archive from
+   github.com/aws/lightsailctl/releases).
 3. **Semgrep:** `docker buildx imagetools inspect semgrep/semgrep:<version>` shows the digest;
    update `SEMGREP_IMAGE` to `semgrep/semgrep:<version>@sha256:<digest>`.
 4. Open a PR titled `ci(security): update scanners`. The Security checks in that PR prove the new
@@ -214,24 +225,40 @@ commit SHA; write `uses: <owner>/<action>@<sha> # <tag>`.
 
 ## Releases
 
-See [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md#release-workflow). The `Release` workflow:
+See [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md#release-workflow). Pushing a tag `vX.Y.Z` runs
+the `Deploy` workflow for prod:
 
-1. Checks the tag equals `v` + `package.json` version and that the commit is on `main`.
-2. Runs lint and unit tests on the tagged commit.
-3. Publishes a GitHub Release with notes generated from merged PRs (`-rc` tags become pre-releases).
+1. **Check release tag:** the tag equals `v` + `package.json` version and the commit is on `main`.
+2. CI and Security on the tagged commit.
+3. Build, scan and deploy to the prod Lightsail service, then a health check.
+4. **Publish GitHub Release** with notes generated from merged PRs, only after the deploy passed.
 
-## Deployment (phase 7, planned)
+Only `vX.Y.Z` tags deploy; other tags do nothing. The `release-tags` ruleset lets only
+administrators create, move or delete `v*` tags.
 
-Deployment will be added to `release.yml` once the AWS service is chosen. Requirements already
-decided:
+## Deployment
 
-- Production deploys only from version tags on `main`; `develop` may auto-deploy to a DEV/staging environment. Never from PRs or work branches.
-- A protected GitHub **environment** `production` with manual approval (needs a paid plan for
-  private repositories; until then the tag itself is the approval).
-- AWS access through **GitHub OIDC** and an IAM role limited to the deploy action: no
-  long-lived AWS keys in GitHub secrets.
-- Production secrets stay in AWS (Secrets Manager with ECS, or the service's encrypted environment settings with Lightsail), never in GitHub or the image.
-- A Dockerfile, scanned by Trivy (misconfig plus image scan) before it is pushed.
+`deploy.yml` deploys to **AWS Lightsail container services**: `develop` to dev, version tags to prod.
+Setup, settings, rollback and costs: [deploy-aws.md](deploy-aws.md).
+
+- Runs on every push to `develop` and on every `vX.Y.Z` tag (and by hand on `develop` or a
+  tag). CI and Security run inside it as reusable workflows; the deploy job needs both to pass.
+  Never from PRs, work branches or `main` itself.
+- Builds the Docker image, scans it with Trivy (blocks at `SECURITY_FAIL_SEVERITY`), pushes it
+  to the Lightsail service and creates a deployment with the service's current settings and the
+  new image. Lightsail switches traffic only when `/health` passes; a failure leaves the
+  previous deployment serving. Then a health check from GitHub.
+- AWS access through **GitHub OIDC**: one IAM role per environment (dev: `develop`; prod:
+  `v*` tags), from
+  `infra/github-deploy-roles.yml`, limited to deploying to the Lightsail service tagged for that
+  environment. No AWS keys in GitHub.
+- App settings and secrets stay in the Lightsail service, never in GitHub or the image.
+- The Dockerfile and the CloudFormation template are also checked by the Security workflow
+  (Trivy `misconfig`).
+- Prod deploys only when an administrator pushes a release tag: the tag is the approval.
+  **Roll back** by running Deploy by hand on the last good tag (Actions > Deploy > Run workflow >
+  "Use workflow from" > Tags). Manual approval with a protected GitHub environment needs a paid
+  plan for private repositories.
 
 ## Validating this setup
 
@@ -249,6 +276,9 @@ After the first push of these workflows:
    "SAST (Semgrep)" reports it.
 6. **Schedule:** Actions > Security > Run workflow (manual run) on `main` passes.
 7. **Release:** open the release PR `develop` → `main`, merge with a merge commit, tag `v0.1.0` and check the GitHub Release.
+8. **Deploy:** after a merge into `develop`, Actions > Deploy shows CI, Security and "Build,
+   scan and deploy (dev)" passing, and `<DEV_URL>/health` answers ok. See
+   [deploy-aws.md](deploy-aws.md#when-a-deploy-fails) if not.
 
 ## Adding a new developer
 

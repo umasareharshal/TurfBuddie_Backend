@@ -7,6 +7,9 @@ import { requireAuth, requireRole } from '#src/middlewares/auth.js';
 import { ipRateLimit } from '#src/middlewares/rate-limit.js';
 import { validate } from '#src/middlewares/validate.js';
 
+import { partnerOwnerRoutes } from '#src/modules/owners/owner-portal.routes.js';
+import { partnerTurfOpsRoutes } from '#src/modules/turf-ops/turf-ops.routes.js';
+
 import { STATE_TABLE } from './turf-booking-states.js';
 import {
   availabilityQuery,
@@ -240,3 +243,10 @@ partnerRoutes.post(
     });
   },
 );
+
+// The owner's profile and turf details / edits (src/modules/owners/owner-portal.routes.js).
+partnerRoutes.use(partnerOwnerRoutes);
+
+// Hourly day schedule, disable / enable hours, offline bookings, bookings + revenue
+// (src/modules/turf-ops).
+partnerRoutes.use(partnerTurfOpsRoutes);

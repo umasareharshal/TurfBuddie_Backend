@@ -27,6 +27,13 @@ const envSchema = z
     NODE_ENV: z.enum(NODE_ENVS).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     API_PREFIX: z.string().startsWith('/').default('/api'),
+    // Name of the deployment (e.g. dev, prod), shown by /health and in JSON logs. A label only:
+    // behaviour follows NODE_ENV and the other settings. Empty = not shown.
+    DEPLOY_ENV: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{1,20}$/, 'lowercase letters, digits and dashes, at most 20')
+      .optional(),
     TRUST_PROXY: z.stringbool().default(false),
     CORS_ORIGINS: csv,
     LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
@@ -100,6 +107,13 @@ const envSchema = z
     // Background job that expires unpaid orders, retries split captures and pending refunds.
     // 0 turns it off (the lazy checks on order / cart / slot reads still run).
     ORDER_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+    // Scheduled jobs run inside the server (src/modules/jobs/scheduler.js), in minutes; 0 = off.
+    // Empty = the default when NODE_ENV=production (5, 5, 5, 15), off otherwise. The npm
+    // scripts (payments:jobs, turf:jobs, notifications:jobs, coaching:jobs) still run them once.
+    JOBS_PAYMENTS_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
+    JOBS_TURF_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
+    JOBS_NOTIFICATIONS_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
+    JOBS_COACHING_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).optional(),
     // Group bookings (Razorpay Payment Links): also let Razorpay send its own SMS / email with
     // each member's link (on top of our WhatsApp + email). Off by default.
     RAZORPAY_PAYMENT_LINK_NOTIFY: z.stringbool().default(false),
@@ -107,13 +121,22 @@ const envSchema = z
     REFUND_STATUS_CHECK_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
     // Public web app URL, used in links sent by email (split payments).
     WEB_APP_URL: z.url().optional(),
-    // Email: smtp (send) | log (write emails to the server log; DEV only, refused in production).
-    EMAIL_DELIVERY: z.enum(['smtp', 'log']).default('smtp'),
+    // Email: smtp (an SMTP server) | ses (Amazon SES over HTTPS: for hosts that block SMTP ports,
+    // such as AWS Lightsail) | log (write emails to the server log; DEV only, refused in production).
+    EMAIL_DELIVERY: z.enum(['smtp', 'ses', 'log']).default('smtp'),
     SMTP_HOST: z.string().trim().optional(),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
     SMTP_USER: z.string().trim().optional(),
     SMTP_PASSWORD: z.string().optional(),
     SMTP_FROM: z.string().trim().optional(),
+    // Sender address for every delivery (SES: must be verified in SES). Default SMTP_FROM, then
+    // SMTP_USER.
+    EMAIL_FROM: z.email().optional(),
+    // EMAIL_DELIVERY=ses: SES region, and the credentials of an IAM user that may only send
+    // (infra/ses-sender.yml). The AWS SDK reads AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY itself.
+    SES_REGION: z.string().trim().default('ap-south-1'),
+    AWS_ACCESS_KEY_ID: z.string().trim().optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().trim().optional(),
     // Display name and reply-to for outgoing email ("TurfBuddie <bookings@...>").
     EMAIL_FROM_NAME: z.string().trim().default('TurfBuddie'),
     EMAIL_REPLY_TO: z.email().optional(),
@@ -178,6 +201,17 @@ const envSchema = z
     SPLIT_PAYMENT_REMINDER_MINUTES: z.coerce.number().int().min(0).max(120).default(10), // before the hold ends
     TOURNAMENT_REMINDER_HOURS: z.coerce.number().int().min(0).max(168).default(24), // before the start
     SQUAD_REPORT_REMINDER: z.stringbool().default(true), // captain: report the outcome after the game
+    // In-app notification list (GET /api/notifications): every push is also stored per account.
+    ENABLE_NOTIFICATION_INBOX: z.stringbool().default(true),
+    // Days a stored notification is kept (its `expireAt`, for a Firestore TTL policy); 0 = forever.
+    NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().min(0).max(3650).default(180),
+    // Owner-side events also sent to every admin (admins collection). Empty = none.
+    ADMIN_NOTIFICATION_EVENTS: csv.default([
+      'offline_booking_created',
+      'turf_slots_disabled',
+      'turf_slots_enabled',
+      'account_deletion_requested',
+    ]),
 
     // Loyalty points for a referral (balance and history always use the same numbers).
     REFERRAL_REFERRER_POINTS: z.coerce.number().int().min(0).default(100),
@@ -235,6 +269,9 @@ const envSchema = z
     // turf_booking_confirmed_customer, turf_booking_confirmed_owner, turf_booking_confirmed_team,
     // turf_booking_cancelled. Events without a template are sent as plain text (24 h only).
     HELLOTICK_TURF_BOOKING_TEMPLATES: z.string().trim().default(''),
+    // Hourly grid the Partner App / admin schedule shows (start hour inclusive, end exclusive).
+    TURF_SCHEDULE_START_HOUR: z.coerce.number().int().min(0).max(23).default(6),
+    TURF_SCHEDULE_END_HOUR: z.coerce.number().int().min(1).max(24).default(23),
     // Turf slot bookings: how many days ahead customers can book, the customer cancellation
     // cut-off and refund (% of the amount paid), and when an unmarked booking that ended is
     // marked completed (0 = never, the owner marks it).
@@ -246,6 +283,13 @@ const envSchema = z
     WHATSAPP_DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   })
   .superRefine((env, ctx) => {
+    if (env.TURF_SCHEDULE_END_HOUR <= env.TURF_SCHEDULE_START_HOUR) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TURF_SCHEDULE_END_HOUR'],
+        message: 'TURF_SCHEDULE_END_HOUR must be after TURF_SCHEDULE_START_HOUR',
+      });
+    }
     if (
       env.RAZORPAY_MANUAL_CAPTURE_EXPIRY_MINUTES !== undefined &&
       env.RAZORPAY_MANUAL_CAPTURE_EXPIRY_MINUTES < env.BOOKING_HOLD_MINUTES + 5
@@ -321,6 +365,24 @@ const envSchema = z
         path: ['EMAIL_DELIVERY'],
         message: 'EMAIL_DELIVERY=log is not allowed in production',
       });
+    }
+    if (env.EMAIL_DELIVERY === 'ses') {
+      for (const key of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required in production with EMAIL_DELIVERY=ses`,
+          });
+        }
+      }
+      if (!env.EMAIL_FROM && !env.SMTP_FROM) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_FROM'],
+          message: 'EMAIL_FROM (an address verified in SES) is required with EMAIL_DELIVERY=ses',
+        });
+      }
     }
     if (env.PUSH_DELIVERY === 'log') {
       ctx.addIssue({

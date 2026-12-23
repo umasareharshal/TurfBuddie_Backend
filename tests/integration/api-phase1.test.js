@@ -19,7 +19,8 @@ vi.mock('#src/infrastructure/firebase.js', async (importOriginal) => {
     getAdminAuth: () => ({
       verifyIdToken: async (token) => {
         const match = /^test:(admin|owner|user):(.+)$/.exec(token);
-        if (!match) throw new Error('invalid token');
+        if (!match)
+          throw Object.assign(new Error('invalid token'), { code: 'auth/argument-error' });
         const [, role, uid] = match;
         return { uid, ...(role === 'admin' && { admin: true }), ...(role === 'owner' && { role }) };
       },

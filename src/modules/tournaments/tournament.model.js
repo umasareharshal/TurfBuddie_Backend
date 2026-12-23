@@ -68,6 +68,8 @@ const tournamentReadSchema = z.object({
   prizePool: fields.number(),
   status: fields.lower(),
   org: fields.map(),
+  turfId: fields.string(), // the turf it is played at (optional; set by the admin)
+  ownerId: fields.string(), // that turf's owner, told of every registration
   startDate: fields.date(),
   endDate: fields.date(),
   createdAt: fields.date(),
@@ -144,6 +146,8 @@ export const tournamentWriteSchema = z
     registrationFee: z.number().nonnegative(),
     prizePool: z.number().nonnegative().optional(),
     org: orgSchema.optional(),
+    turfId: z.string().min(1).max(128).optional(),
+    ownerId: z.string().min(1).max(128).nullable().optional(),
     startDate: z.date(),
     endDate: z.date(),
   })

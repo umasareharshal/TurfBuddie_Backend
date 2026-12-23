@@ -28,6 +28,34 @@
     {
       "key": "paymentId",
       "value": ""
+    },
+    {
+      "key": "bookingDate",
+      "value": ""
+    },
+    {
+      "key": "customerUid",
+      "value": ""
+    },
+    {
+      "key": "ownerId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "notificationCursor",
+      "value": ""
+    },
+    {
+      "key": "userUid",
+      "value": ""
+    },
+    {
+      "key": "coachId",
+      "value": ""
     }
   ],
   "item": [
@@ -44,7 +72,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["partners", "me", "turfs"]
             },
-            "description": "Partner App start: the turf switcher with slot counts and today's bookings. Admins get every turf.\n\nReturns: { turfs: [{ id, name, active, slots: { active, total }, today: { date, bookings } }] }",
+            "description": "Partner App start: the turf switcher with slot counts and today's bookings. Admins get every turf.\n\nFIXED: today / upcoming counts come from Turfs.timeSlots (online orders + slot bookings + offline bookings), so paid online orders now show.\n\nReturns: { turfs: [{ id, name, address, city, active, price, imageurl, rating, sports, formats, amenities, slots: { active, total }, today: { date, bookings, online, offline, slotsBooked, cancelled, revenue }, upcoming: { bookings, slotsBooked } }] }",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -424,6 +452,780 @@
       ]
     },
     {
+      "name": "Owner: profile and turfs",
+      "description": "The turf owner's own profile and turf details (Partner App). Owner token; admins pass the role check (an admin has no owner profile: /me/profile is 404). Another owner's turf answers 404. Same routes under /api/owners/me/…",
+      "item": [
+        {
+          "name": "My profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "profile"]
+            },
+            "description": "Profile with turf count. Email is the login and is changed by an admin only.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "profile"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"profile\": {\n      \"uid\": \"OWNER_UID\",\n      \"name\": \"Ravi Owner\",\n      \"email\": \"ravi@example.com\",\n      \"emailVerified\": true,\n      \"mobile\": \"9876543210\",\n      \"phone\": \"+919876543210\",\n      \"area\": \"Baner\",\n      \"city\": \"Pune\",\n      \"state\": \"Maharashtra\",\n      \"pincode\": \"411045\",\n      \"gender\": \"male\",\n      \"dob\": \"1988-04-12\",\n      \"photoUrl\": \"https://storage.googleapis.com/…/owners/photos/OWNER_UID/photo.jpg\",\n      \"createdBy\": \"admin\",\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\",\n      \"turfs\": {\n        \"total\": 1,\n        \"active\": 1,\n        \"items\": [\n          {\n            \"id\": \"TURF_ID\",\n            \"name\": \"Balaji Turf\",\n            \"active\": true\n          }\n        ]\n      }\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Edit my profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('profile returned', () => pm.expect(pm.response.json().data.profile.uid).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "profile"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ravi Kulkarni\",\n  \"mobile\": \"9876500000\",\n  \"area\": \"Baner\",\n  \"city\": \"Pune\",\n  \"state\": \"Maharashtra\",\n  \"pincode\": \"411045\",\n  \"gender\": \"male\",\n  \"dob\": \"1988-04-12\"\n}"
+            },
+            "description": "Any of: name (2-100), mobile (10-digit Indian; also sets phone +91…), area, city, state, pincode (6 digits), gender (male | female | other | prefer_not_to_say), dob (YYYY-MM-DD, not in the future). \"\" or null clears an optional field. Unknown fields (email, role, uid, password…) → 400.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "profile"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ravi Kulkarni\",\n  \"mobile\": \"9876500000\",\n  \"area\": \"Baner\",\n  \"city\": \"Pune\",\n  \"state\": \"Maharashtra\",\n  \"pincode\": \"411045\",\n  \"gender\": \"male\",\n  \"dob\": \"1988-04-12\"\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"profile\": {\n      \"uid\": \"OWNER_UID\",\n      \"name\": \"Ravi Kulkarni\",\n      \"email\": \"ravi@example.com\",\n      \"emailVerified\": true,\n      \"mobile\": \"9876500000\",\n      \"phone\": \"+919876500000\",\n      \"area\": \"Baner\",\n      \"city\": \"Pune\",\n      \"state\": \"Maharashtra\",\n      \"pincode\": \"411045\",\n      \"gender\": \"male\",\n      \"dob\": \"1988-04-12\",\n      \"photoUrl\": \"https://storage.googleapis.com/…/owners/photos/OWNER_UID/photo.jpg\",\n      \"createdBy\": \"admin\",\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\",\n      \"turfs\": {\n        \"total\": 1,\n        \"active\": 1,\n        \"items\": [\n          {\n            \"id\": \"TURF_ID\",\n            \"name\": \"Balaji Turf\",\n            \"active\": true\n          }\n        ]\n      }\n    },\n    \"updated\": [\n      \"name\",\n      \"mobile\",\n      \"area\",\n      \"city\",\n      \"state\",\n      \"pincode\",\n      \"gender\",\n      \"dob\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "400 Pincode must be 6 digits",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "profile"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ravi Kulkarni\",\n  \"mobile\": \"9876500000\",\n  \"area\": \"Baner\",\n  \"city\": \"Pune\",\n  \"state\": \"Maharashtra\",\n  \"pincode\": \"411045\",\n  \"gender\": \"male\",\n  \"dob\": \"1988-04-12\"\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Pincode must be 6 digits\",\n    \"details\": {\n      \"body\": {\n        \"fieldErrors\": {\n          \"pincode\": [\n            \"Pincode must be 6 digits\"\n          ]\n        }\n      }\n    },\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Replace my photo (multipart)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/profile/photo",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "profile", "photo"]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "multipart/form-data, field \"photo\": JPEG, PNG or WebP, at least 200 x 200 px, at most 5 MB. The old photo is deleted.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/profile/photo",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "profile", "photo"]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "photo",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"profile\": {\n      \"uid\": \"OWNER_UID\",\n      \"name\": \"Ravi Owner\",\n      \"email\": \"ravi@example.com\",\n      \"emailVerified\": true,\n      \"mobile\": \"9876543210\",\n      \"phone\": \"+919876543210\",\n      \"area\": \"Baner\",\n      \"city\": \"Pune\",\n      \"state\": \"Maharashtra\",\n      \"pincode\": \"411045\",\n      \"gender\": \"male\",\n      \"dob\": \"1988-04-12\",\n      \"photoUrl\": \"https://storage.googleapis.com/…/owners/photos/OWNER_UID/photo.jpg\",\n      \"createdBy\": \"admin\",\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\",\n      \"turfs\": {\n        \"total\": 1,\n        \"active\": 1,\n        \"items\": [\n          {\n            \"id\": \"TURF_ID\",\n            \"name\": \"Balaji Turf\",\n            \"active\": true\n          }\n        ]\n      }\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "My turfs (with today’s online + offline bookings)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs"]
+            },
+            "description": "FIXED: today's counts now come from Turfs.timeSlots (online orders, slot bookings, offline bookings), not only the slot-booking collection, so paid online orders show.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turfs\": [\n      {\n        \"id\": \"TURF_ID\",\n        \"name\": \"Balaji Turf\",\n        \"address\": \"Baner, Pune\",\n        \"city\": \"Pune\",\n        \"active\": true,\n        \"price\": 1500,\n        \"imageurl\": \"https://storage.googleapis.com/…/cover.jpg\",\n        \"rating\": 4.5,\n        \"sports\": [\n          \"Football\",\n          \"Cricket\"\n        ],\n        \"formats\": [\n          \"5v5\",\n          \"7v7\"\n        ],\n        \"amenities\": [\n          \"Parking\",\n          \"Floodlights\"\n        ],\n        \"slots\": {\n          \"active\": 4,\n          \"total\": 5\n        },\n        \"today\": {\n          \"date\": \"2026-12-20\",\n          \"bookings\": 3,\n          \"online\": 2,\n          \"offline\": 1,\n          \"slotsBooked\": 4,\n          \"cancelled\": 0,\n          \"revenue\": 4700\n        },\n        \"upcoming\": {\n          \"bookings\": 9,\n          \"slotsBooked\": 12\n        }\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "One turf (details)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}"]
+            },
+            "description": "Listing fields, price, hours (own and effective), amenities, images, slots and booking counts.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turf\": {\n      \"id\": \"TURF_ID\",\n      \"name\": \"Balaji Turf\",\n      \"address\": \"Baner, Pune\",\n      \"city\": \"Pune\",\n      \"coordinates\": \"18.559,73.786\",\n      \"location\": null,\n      \"description\": \"5-a-side, floodlit, parking\",\n      \"price\": 1500,\n      \"rating\": 4.5,\n      \"isTopTurf\": false,\n      \"active\": true,\n      \"availability\": \"Open Now\",\n      \"sport\": [\n        \"Football\",\n        \"Cricket\"\n      ],\n      \"formats\": [\n        \"5v5\",\n        \"7v7\"\n      ],\n      \"amenities\": [\n        \"Parking\",\n        \"Floodlights\"\n      ],\n      \"imageurl\": \"https://storage.googleapis.com/…/cover.jpg\",\n      \"images\": [\n        \"https://storage.googleapis.com/…/1.jpg\"\n      ],\n      \"hours\": {\n        \"openHour\": 6,\n        \"closeHour\": 23,\n        \"effective\": {\n          \"open\": 6,\n          \"close\": 23,\n          \"source\": \"turf\"\n        }\n      },\n      \"slots\": {\n        \"active\": 4,\n        \"total\": 5\n      },\n      \"bookings\": {\n        \"today\": {\n          \"date\": \"2026-12-20\",\n          \"bookings\": 3,\n          \"online\": 2,\n          \"offline\": 1,\n          \"slotsBooked\": 4,\n          \"cancelled\": 0,\n          \"revenue\": 4700\n        },\n        \"upcoming\": {\n          \"bookings\": 9,\n          \"slotsBooked\": 12\n        }\n      },\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\"\n    }\n  }\n}"
+            },
+            {
+              "name": "404 Turf not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Turf not found\",\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Edit turf (price, hours, amenities, status)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 1500,\n  \"description\": \"5-a-side, floodlit, parking\",\n  \"amenities\": [\n    \"Parking\",\n    \"Floodlights\",\n    \"Washroom\"\n  ],\n  \"sport\": [\n    \"Football\",\n    \"Cricket\"\n  ],\n  \"formats\": [\n    \"5v5\",\n    \"7v7\"\n  ],\n  \"openHour\": 6,\n  \"closeHour\": 23,\n  \"availability\": \"Open Now\",\n  \"active\": true\n}"
+            },
+            "description": "Any of: name, address, city, coordinates, description, price, availability, active, sport, formats, amenities, openHour (0-23), closeHour (1-24, after openHour; both null = platform default), imageurl (https or \"\"), images (https URLs, max 10). ownerId, rating, isTopTurf: admin only (400).\n\nBookings are never touched; a new price applies to new bookings. Narrowing the hours past an upcoming booking or hold → 409 with error.details.bookingsOutsideHours. active=false stops new bookings and keeps the upcoming ones (see notes).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 1500,\n  \"description\": \"5-a-side, floodlit, parking\",\n  \"amenities\": [\n    \"Parking\",\n    \"Floodlights\",\n    \"Washroom\"\n  ],\n  \"sport\": [\n    \"Football\",\n    \"Cricket\"\n  ],\n  \"formats\": [\n    \"5v5\",\n    \"7v7\"\n  ],\n  \"openHour\": 6,\n  \"closeHour\": 23,\n  \"availability\": \"Open Now\",\n  \"active\": true\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turf\": {\n      \"id\": \"TURF_ID\",\n      \"name\": \"Balaji Turf\",\n      \"address\": \"Baner, Pune\",\n      \"city\": \"Pune\",\n      \"coordinates\": \"18.559,73.786\",\n      \"location\": null,\n      \"description\": \"5-a-side, floodlit, parking\",\n      \"price\": 1500,\n      \"rating\": 4.5,\n      \"isTopTurf\": false,\n      \"active\": true,\n      \"availability\": \"Open Now\",\n      \"sport\": [\n        \"Football\",\n        \"Cricket\"\n      ],\n      \"formats\": [\n        \"5v5\",\n        \"7v7\"\n      ],\n      \"amenities\": [\n        \"Parking\",\n        \"Floodlights\"\n      ],\n      \"imageurl\": \"https://storage.googleapis.com/…/cover.jpg\",\n      \"images\": [\n        \"https://storage.googleapis.com/…/1.jpg\"\n      ],\n      \"hours\": {\n        \"openHour\": 6,\n        \"closeHour\": 23,\n        \"effective\": {\n          \"open\": 6,\n          \"close\": 23,\n          \"source\": \"turf\"\n        }\n      },\n      \"slots\": {\n        \"active\": 4,\n        \"total\": 5\n      },\n      \"bookings\": {\n        \"today\": {\n          \"date\": \"2026-12-20\",\n          \"bookings\": 3,\n          \"online\": 2,\n          \"offline\": 1,\n          \"slotsBooked\": 4,\n          \"cancelled\": 0,\n          \"revenue\": 4700\n        },\n        \"upcoming\": {\n          \"bookings\": 9,\n          \"slotsBooked\": 12\n        }\n      },\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\"\n    },\n    \"changed\": [\n      \"price\",\n      \"description\",\n      \"amenities\",\n      \"sport\",\n      \"formats\",\n      \"openHour\",\n      \"closeHour\",\n      \"availability\",\n      \"active\"\n    ],\n    \"notes\": [\n      \"The new price applies to new bookings; existing bookings keep their price.\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "409 Upcoming bookings fall outside the new hours. Cancel or move them first.",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 1500,\n  \"description\": \"5-a-side, floodlit, parking\",\n  \"amenities\": [\n    \"Parking\",\n    \"Floodlights\",\n    \"Washroom\"\n  ],\n  \"sport\": [\n    \"Football\",\n    \"Cricket\"\n  ],\n  \"formats\": [\n    \"5v5\",\n    \"7v7\"\n  ],\n  \"openHour\": 6,\n  \"closeHour\": 23,\n  \"availability\": \"Open Now\",\n  \"active\": true\n}"
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"CONFLICT\",\n    \"message\": \"Upcoming bookings fall outside the new hours. Cancel or move them first.\",\n    \"details\": {\n      \"bookingsOutsideHours\": [\n        {\n          \"date\": \"2026-12-21\",\n          \"timeSlot\": \"6 AM - 7 AM\",\n          \"status\": \"confirmed\"\n        }\n      ]\n    },\n    \"requestId\": \"req_…\"\n  }\n}"
+            },
+            {
+              "name": "400 closeHour must be after openHour",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 1500,\n  \"description\": \"5-a-side, floodlit, parking\",\n  \"amenities\": [\n    \"Parking\",\n    \"Floodlights\",\n    \"Washroom\"\n  ],\n  \"sport\": [\n    \"Football\",\n    \"Cricket\"\n  ],\n  \"formats\": [\n    \"5v5\",\n    \"7v7\"\n  ],\n  \"openHour\": 6,\n  \"closeHour\": 23,\n  \"availability\": \"Open Now\",\n  \"active\": true\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"closeHour must be after openHour\",\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Pause turf (no new bookings)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}"
+            },
+            "description": "Stops new bookings (online, slot, offline); upcoming bookings stay.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"active\": false\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turf\": {\n      \"id\": \"TURF_ID\",\n      \"name\": \"Balaji Turf\",\n      \"address\": \"Baner, Pune\",\n      \"city\": \"Pune\",\n      \"coordinates\": \"18.559,73.786\",\n      \"location\": null,\n      \"description\": \"5-a-side, floodlit, parking\",\n      \"price\": 1500,\n      \"rating\": 4.5,\n      \"isTopTurf\": false,\n      \"active\": false,\n      \"availability\": \"Open Now\",\n      \"sport\": [\n        \"Football\",\n        \"Cricket\"\n      ],\n      \"formats\": [\n        \"5v5\",\n        \"7v7\"\n      ],\n      \"amenities\": [\n        \"Parking\",\n        \"Floodlights\"\n      ],\n      \"imageurl\": \"https://storage.googleapis.com/…/cover.jpg\",\n      \"images\": [\n        \"https://storage.googleapis.com/…/1.jpg\"\n      ],\n      \"hours\": {\n        \"openHour\": 6,\n        \"closeHour\": 23,\n        \"effective\": {\n          \"open\": 6,\n          \"close\": 23,\n          \"source\": \"turf\"\n        }\n      },\n      \"slots\": {\n        \"active\": 4,\n        \"total\": 5\n      },\n      \"bookings\": {\n        \"today\": {\n          \"date\": \"2026-12-20\",\n          \"bookings\": 3,\n          \"online\": 2,\n          \"offline\": 1,\n          \"slotsBooked\": 4,\n          \"cancelled\": 0,\n          \"revenue\": 4700\n        },\n        \"upcoming\": {\n          \"bookings\": 9,\n          \"slotsBooked\": 12\n        }\n      },\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\"\n    },\n    \"changed\": [\n      \"active\"\n    ],\n    \"notes\": [\n      \"The turf no longer takes new bookings. 9 upcoming booking(s) stay as booked.\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Replace cover image (multipart)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/image",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "image"]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "multipart/form-data, field \"image\" (JPEG / PNG / WebP, max 5 MB). The replaced cover is deleted when it is our own Storage file.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/image",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}", "image"]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turf\": {\n      \"id\": \"TURF_ID\",\n      \"name\": \"Balaji Turf\",\n      \"address\": \"Baner, Pune\",\n      \"city\": \"Pune\",\n      \"coordinates\": \"18.559,73.786\",\n      \"location\": null,\n      \"description\": \"5-a-side, floodlit, parking\",\n      \"price\": 1500,\n      \"rating\": 4.5,\n      \"isTopTurf\": false,\n      \"active\": true,\n      \"availability\": \"Open Now\",\n      \"sport\": [\n        \"Football\",\n        \"Cricket\"\n      ],\n      \"formats\": [\n        \"5v5\",\n        \"7v7\"\n      ],\n      \"amenities\": [\n        \"Parking\",\n        \"Floodlights\"\n      ],\n      \"imageurl\": \"https://storage.googleapis.com/…/cover.jpg\",\n      \"images\": [\n        \"https://storage.googleapis.com/…/1.jpg\"\n      ],\n      \"hours\": {\n        \"openHour\": 6,\n        \"closeHour\": 23,\n        \"effective\": {\n          \"open\": 6,\n          \"close\": 23,\n          \"source\": \"turf\"\n        }\n      },\n      \"slots\": {\n        \"active\": 4,\n        \"total\": 5\n      },\n      \"bookings\": {\n        \"today\": {\n          \"date\": \"2026-12-20\",\n          \"bookings\": 3,\n          \"online\": 2,\n          \"offline\": 1,\n          \"slotsBooked\": 4,\n          \"cancelled\": 0,\n          \"revenue\": 4700\n        },\n        \"upcoming\": {\n          \"bookings\": 9,\n          \"slotsBooked\": 12\n        }\n      },\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\"\n    },\n    \"url\": \"https://storage.googleapis.com/…/cover.jpg\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add gallery image (multipart)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/images",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "images"]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Adds one image to `images` (at most 10: 409 beyond). Remove images with PATCH { images: [...] }.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "201 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/images",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}", "images"]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turf\": {\n      \"id\": \"TURF_ID\",\n      \"name\": \"Balaji Turf\",\n      \"address\": \"Baner, Pune\",\n      \"city\": \"Pune\",\n      \"coordinates\": \"18.559,73.786\",\n      \"location\": null,\n      \"description\": \"5-a-side, floodlit, parking\",\n      \"price\": 1500,\n      \"rating\": 4.5,\n      \"isTopTurf\": false,\n      \"active\": true,\n      \"availability\": \"Open Now\",\n      \"sport\": [\n        \"Football\",\n        \"Cricket\"\n      ],\n      \"formats\": [\n        \"5v5\",\n        \"7v7\"\n      ],\n      \"amenities\": [\n        \"Parking\",\n        \"Floodlights\"\n      ],\n      \"imageurl\": \"https://storage.googleapis.com/…/cover.jpg\",\n      \"images\": [\n        \"https://storage.googleapis.com/…/1.jpg\"\n      ],\n      \"hours\": {\n        \"openHour\": 6,\n        \"closeHour\": 23,\n        \"effective\": {\n          \"open\": 6,\n          \"close\": 23,\n          \"source\": \"turf\"\n        }\n      },\n      \"slots\": {\n        \"active\": 4,\n        \"total\": 5\n      },\n      \"bookings\": {\n        \"today\": {\n          \"date\": \"2026-12-20\",\n          \"bookings\": 3,\n          \"online\": 2,\n          \"offline\": 1,\n          \"slotsBooked\": 4,\n          \"cancelled\": 0,\n          \"revenue\": 4700\n        },\n        \"upcoming\": {\n          \"bookings\": 9,\n          \"slotsBooked\": 12\n        }\n      },\n      \"createdAt\": \"2025-08-01T10:00:00.000Z\",\n      \"updatedAt\": \"2026-12-20T09:30:00.000Z\"\n    },\n    \"url\": \"https://storage.googleapis.com/…/1.jpg\"\n  }\n}"
+            },
+            {
+              "name": "409 A turf can have at most 10 gallery images.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/images",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["partners", "me", "turfs", "{{turfId}}", "images"]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"CONFLICT\",\n    \"message\": \"A turf can have at most 10 gallery images.\",\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Customer",
       "item": [
         {
@@ -614,6 +1416,1219 @@
       ]
     },
     {
+      "name": "Turf schedule, offline bookings and revenue (Owner)",
+      "description": "Hourly slots (\"9 AM - 10 AM\") in Turfs.timeSlots, where online orders, slot bookings, offline bookings and blocks all live, so availability, bookings and revenue always agree.",
+      "item": [
+        {
+          "name": "Bookings and revenue (my turfs)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/bookings?",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "bookings"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "turfId",
+                  "value": "{{turfId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "source",
+                  "value": "online",
+                  "disabled": true
+                },
+                {
+                  "key": "paymentStatus",
+                  "value": "paid",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Owner (admins get every turf). All bookings of the owner's turfs, online (paid orders, slot bookings) and offline, with totals: bookings, slotsBooked, turfsBooked, revenue { total, online, offline, collected, due, platformCommission, ownerEarnings } and byTurf. Unpaid checkouts and blocks are not bookings. Optional filters (enable in Params): from, to, turfId, source online|offline, paymentStatus paid|due|cancelled, status confirmed|booked_offline|completed|cancelled, limit, offset.\n\nReturns: { summary, bookings: [{ id, turfId, turfName, date, timeSlots, slotCount, source, status, customer, payment: { status, method, amount, platformCommission, ownerEarning, transactionId }, notes, bookedBy, bookedAt }], page: { offset, limit, total } }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Customer lookup by mobile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/customers/lookup?phone=9000000001",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "customers", "lookup"],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "9000000001"
+                }
+              ]
+            },
+            "description": "Owner. A registered user by exact 10-digit mobile, for \"Registered User\" offline bookings: { customer: { userUid, name, phone, email: null } } or { customer: null } (then book as guest).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Day schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/schedule?date={{bookingDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "schedule"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{bookingDate}}"
+                }
+              ]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). The hourly grid of one date with each hour's status per hour: available | booked (paid online or offline) | held (a checkout is still being paid; frees itself) | disabled (closed by owner/admin). Booked hours carry the booking (customer, source online/offline, payment); disabled hours the block (reason, by). canBook / canDisable / canEnable tell the UI which buttons to show. Call when the date or turf changes and after every action below.\n\nReturns: { turf: { id, name, price, active }, date, slots: [{ timeSlot, price, status, past, canBook, canDisable, canEnable, booking | block }], counts }\n\nCHANGED: turf.hours { open, close } (the turf's own openHour / closeHour when set, else TURF_SCHEDULE_*).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Disable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/schedule/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "schedule", "disable"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). Closes free hours on a date (maintenance, unavailable). Labels like \"9 AM - 10 AM\" (also \"9am-10am\"). A booked or held hour answers 409 with error.details.unavailableSlots and nothing changes; hours already disabled are skipped. Past dates / ended hours: 400.\n\nReturns: { date, disabled: [labels], alreadyDisabled: [labels] }\n\nCHANGED: the admins are notified (turf_slots_disabled; an admin's action notifies the owner).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\",\n    \"11 AM - 12 PM\"\n  ],\n  \"reason\": \"Maintenance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Enable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/schedule/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "schedule", "enable"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). Opens disabled hours again. Only manual blocks are removed: a booked or held hour answers 409, so a booking is never re-opened here.\n\nReturns: { date, enabled: [labels], alreadyOpen: [labels] }\n\nCHANGED: the admins are notified (turf_slots_enabled; an admin's action notifies the owner).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: walk-in / guest (paid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). After taking the payment. payment.status \"paid\" (method cash | upi | card | online_transfer | other, default cash) or \"pay_at_venue\". amount = total for all hours (defaults to the turf's hourly price x hours). Free hours only: booked, held or disabled answers 409 with error.details.unavailableSlots. The hours are taken at once (same Firestore transaction as the check) and the amount counts in revenue.\n\nReturns 201: { booking: { id, turfId, date, timeSlots, source: \"offline\", status: \"booked_offline\", customer, payment: { status: \"paid\" | \"due\", method, amount, collectedBy }, notes, bookedBy } }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"6 PM - 7 PM\",\n    \"7 PM - 8 PM\"\n  ],\n  \"customer\": {\n    \"type\": \"guest\",\n    \"name\": \"Walk-in Player\",\n    \"phone\": \"9876543210\",\n    \"email\": \"player@example.com\"\n  },\n  \"payment\": {\n    \"status\": \"paid\",\n    \"method\": \"cash\",\n    \"amount\": 2400\n  },\n  \"notes\": \"Booked over phone call\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: registered user (pay at venue)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["partners", "me", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Owner, own turf (also /owners/me/...; admins pass for any turf). Same as above for a registered user (find them with Customer lookup); the booking also shows in that user's My Bookings.\n\nCHANGED: the registered customer gets offline_booking_created; admins too (owner booked) or the owner (admin booked).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"9 AM - 10 AM\"\n  ],\n  \"customer\": {\n    \"type\": \"registered\",\n    \"userUid\": \"{{customerUid}}\"\n  },\n  \"payment\": {\n    \"status\": \"pay_at_venue\"\n  },\n  \"notes\": \"Pays at the counter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications list (all roles)",
+      "description": "Every push the account was sent (bookings, refunds, coaching, owner and admin events) is stored and listed here, newest first, with read / unread. Use the token of the side you test: idToken (player), ownerToken, coachToken or adminToken. Each push carries data.notificationId.",
+      "item": [
+        {
+          "name": "List (page 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('has notifications array', () => pm.expect(body.data.notifications).to.be.an('array'));",
+                  "if (body.meta.nextCursor) pm.environment.set(\"notificationCursor\", body.meta.nextCursor);",
+                  "if (body.data.notifications[0]) pm.environment.set(\"notificationId\", body.data.notifications[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "unread",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "owner",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{notificationCursor}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Query: limit 1-100 (20), cursor (meta.nextCursor of the previous page), unread=true, role=user|owner|coach|admin.\n\nmeta: { limit, cursor, nextCursor, hasMore, unreadCount, total } (total: all; unread ones with unread=true; null with role). Filtered pages may be shorter than limit with hasMore: true (at most 500 read per request): keep following nextCursor.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?limit=20",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "unread",
+                      "value": "true",
+                      "disabled": true
+                    },
+                    {
+                      "key": "role",
+                      "value": "owner",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{notificationCursor}}",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"Nf8kq2…\",\n        \"type\": \"owner_new_booking\",\n        \"role\": \"owner\",\n        \"title\": \"New booking: Balaji Turf\",\n        \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n        \"screen\": \"owner_booking\",\n        \"data\": {\n          \"screen\": \"owner_booking\",\n          \"orderId\": \"ORDER_ID\",\n          \"turfId\": \"TURF_ID\"\n        },\n        \"read\": false,\n        \"readAt\": null,\n        \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": \"Nf8kq2…\",\n    \"hasMore\": true,\n    \"unreadCount\": 4,\n    \"total\": 37\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List (next page)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?limit=20&cursor={{notificationCursor}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{notificationCursor}}"
+                }
+              ]
+            },
+            "description": "The page after {{notificationCursor}} (set by \"List (page 1)\"). A cursor that is not one of the caller's notifications → 400.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?limit=20&cursor={{notificationCursor}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{notificationCursor}}"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": []\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": \"Nf8kq2…\",\n    \"nextCursor\": null,\n    \"hasMore\": false,\n    \"unreadCount\": 4,\n    \"total\": 37\n  }\n}"
+            },
+            {
+              "name": "400 cursor is not a notification of this account",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?limit=20&cursor={{notificationCursor}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{notificationCursor}}"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"BAD_REQUEST\",\n    \"message\": \"cursor is not a notification of this account\",\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unread only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?unread=true&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                {
+                  "key": "unread",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Unread notifications; meta.total = unreadCount.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications?unread=true&limit=20",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications"],
+                  "query": [
+                    {
+                      "key": "unread",
+                      "value": "true"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notifications\": [\n      {\n        \"id\": \"Nf8kq2…\",\n        \"type\": \"owner_new_booking\",\n        \"role\": \"owner\",\n        \"title\": \"New booking: Balaji Turf\",\n        \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n        \"screen\": \"owner_booking\",\n        \"data\": {\n          \"screen\": \"owner_booking\",\n          \"orderId\": \"ORDER_ID\",\n          \"turfId\": \"TURF_ID\"\n        },\n        \"read\": false,\n        \"readAt\": null,\n        \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"limit\": 20,\n    \"cursor\": null,\n    \"nextCursor\": null,\n    \"hasMore\": false,\n    \"unreadCount\": 1,\n    \"total\": 1\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unread count (badge)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/unread-count",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "unread-count"]
+            },
+            "description": "{ unreadCount }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/unread-count",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications", "unread-count"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"unreadCount\": 4\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Mark one read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "{{notificationId}}", "read"]
+            },
+            "description": "No body = read. Another account's id → 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications", "{{notificationId}}", "read"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notification\": {\n      \"id\": \"Nf8kq2…\",\n      \"type\": \"owner_new_booking\",\n      \"role\": \"owner\",\n      \"title\": \"New booking: Balaji Turf\",\n      \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n      \"screen\": \"owner_booking\",\n      \"data\": {\n        \"screen\": \"owner_booking\",\n        \"orderId\": \"ORDER_ID\",\n        \"turfId\": \"TURF_ID\"\n      },\n      \"read\": true,\n      \"readAt\": \"2026-12-20T09:40:00.000Z\",\n      \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n    },\n    \"unreadCount\": 3\n  }\n}"
+            },
+            {
+              "name": "404 Notification not found",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications", "{{notificationId}}", "read"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Notification not found\",\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Mark one unread",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "{{notificationId}}", "read"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"read\": false\n}"
+            },
+            "description": "{ read: false } puts it back to unread.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications", "{{notificationId}}", "read"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"read\": false\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"notification\": {\n      \"id\": \"Nf8kq2…\",\n      \"type\": \"owner_new_booking\",\n      \"role\": \"owner\",\n      \"title\": \"New booking: Balaji Turf\",\n      \"body\": \"Asha · Sun, 21 Dec · 6 PM - 7 PM · ₹1,575\",\n      \"screen\": \"owner_booking\",\n      \"data\": {\n        \"screen\": \"owner_booking\",\n        \"orderId\": \"ORDER_ID\",\n        \"turfId\": \"TURF_ID\"\n      },\n      \"read\": false,\n      \"readAt\": null,\n      \"createdAt\": \"2026-12-20T09:31:02.000Z\"\n    },\n    \"unreadCount\": 4\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Mark all read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/read-all",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "read-all"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"owner\"\n}"
+            },
+            "description": "Every unread notification (optionally of one role) → read. { updated, unreadCount }.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/read-all",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications", "read-all"]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"owner\"\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"updated\": 4,\n    \"unreadCount\": 0\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete one",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/{{notificationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "{{notificationId}}"]
+            },
+            "description": "{ deleted: true, unreadCount }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications", "{{notificationId}}"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"deleted\": true,\n    \"unreadCount\": 0\n  }\n}"
+            },
+            {
+              "name": "404 Notification not found",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["notifications", "{{notificationId}}"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Notification not found\",\n    \"requestId\": \"req_…\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin: bookings, revenue and turf operations",
+      "description": "Hourly slots (\"9 AM - 10 AM\") in Turfs.timeSlots, where online orders, slot bookings, offline bookings and blocks all live, so availability, bookings and revenue always agree.",
+      "item": [
+        {
+          "name": "All bookings and revenue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/bookings?",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "bookings"],
+              "query": [
+                {
+                  "key": "ownerId",
+                  "value": "{{ownerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "{{bookingDate}}",
+                  "disabled": true
+                },
+                {
+                  "key": "turfId",
+                  "value": "{{turfId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "source",
+                  "value": "online",
+                  "disabled": true
+                },
+                {
+                  "key": "paymentStatus",
+                  "value": "paid",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admin. Every turf's bookings (online and offline) and revenue, same shape as the owner's list, with summary.byTurf (bookings, slots, revenue per turf and owner). Extra filter ownerId; others as the owner list.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Customer lookup by mobile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/customers/lookup?phone=9000000001",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "customers", "lookup"],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "9000000001"
+                }
+              ]
+            },
+            "description": "Admin. Same as the owner lookup, with the email. To search by name or email use GET /api/admin/users.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Day schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/schedule?date={{bookingDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "schedule"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{bookingDate}}"
+                }
+              ]
+            },
+            "description": "Admin, any turf (on behalf of its owner). The hourly grid of one date with each hour's status per hour: available | booked (paid online or offline) | held (a checkout is still being paid; frees itself) | disabled (closed by owner/admin). Booked hours carry the booking (customer, source online/offline, payment); disabled hours the block (reason, by). canBook / canDisable / canEnable tell the UI which buttons to show. Call when the date or turf changes and after every action below.\n\nReturns: { turf: { id, name, price, active }, date, slots: [{ timeSlot, price, status, past, canBook, canDisable, canEnable, booking | block }], counts }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Disable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/schedule/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "schedule", "disable"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). Closes free hours on a date (maintenance, unavailable). Labels like \"9 AM - 10 AM\" (also \"9am-10am\"). A booked or held hour answers 409 with error.details.unavailableSlots and nothing changes; hours already disabled are skipped. Past dates / ended hours: 400.\n\nReturns: { date, disabled: [labels], alreadyDisabled: [labels] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\",\n    \"11 AM - 12 PM\"\n  ],\n  \"reason\": \"Maintenance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Enable hours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/schedule/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "schedule", "enable"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). Opens disabled hours again. Only manual blocks are removed: a booked or held hour answers 409, so a booking is never re-opened here.\n\nReturns: { date, enabled: [labels], alreadyOpen: [labels] }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"10 AM - 11 AM\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: walk-in / guest (paid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). After taking the payment. payment.status \"paid\" (method cash | upi | card | online_transfer | other, default cash) or \"pay_at_venue\". amount = total for all hours (defaults to the turf's hourly price x hours). Free hours only: booked, held or disabled answers 409 with error.details.unavailableSlots. The hours are taken at once (same Firestore transaction as the check) and the amount counts in revenue.\n\nReturns 201: { booking: { id, turfId, date, timeSlots, source: \"offline\", status: \"booked_offline\", customer, payment: { status: \"paid\" | \"due\", method, amount, collectedBy }, notes, bookedBy } }",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"6 PM - 7 PM\",\n    \"7 PM - 8 PM\"\n  ],\n  \"customer\": {\n    \"type\": \"guest\",\n    \"name\": \"Walk-in Player\",\n    \"phone\": \"9876543210\",\n    \"email\": \"player@example.com\"\n  },\n  \"payment\": {\n    \"status\": \"paid\",\n    \"method\": \"cash\",\n    \"amount\": 2400\n  },\n  \"notes\": \"Booked over phone call\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Offline booking: registered user (pay at venue)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/turfs/{{turfId}}/offline-bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "turfs", "{{turfId}}", "offline-bookings"]
+            },
+            "description": "Admin, any turf (on behalf of its owner). Same as above for a registered user (find them with Customer lookup); the booking also shows in that user's My Bookings.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{bookingDate}}\",\n  \"timeSlots\": [\n    \"9 AM - 10 AM\"\n  ],\n  \"customer\": {\n    \"type\": \"registered\",\n    \"userUid\": \"{{customerUid}}\"\n  },\n  \"payment\": {\n    \"status\": \"pay_at_venue\"\n  },\n  \"notes\": \"Pays at the counter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Razorpay",
       "item": [
         {
@@ -651,43 +2666,6 @@
     {
       "name": "Planned",
       "item": [
-        {
-          "name": "Add an offline booking",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/partners/me/turfs/{{turfId}}/offline-bookings",
-              "host": ["{{baseUrl}}"],
-              "path": ["partners", "me", "turfs", "{{turfId}}", "offline-bookings"]
-            },
-            "description": "PLANNED: not implemented yet (404). Walk-in or phone booking paid at the venue. Today: the WhatsApp owner bot's block / book commands, which the slot bookings already count.\n\nReturns: { booking }",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{ownerToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"slotId\": \"{{slotId}}\",\n  \"date\": \"{{date}}\",\n  \"customerName\": \"Walk-in team\",\n  \"phone\": \"9800000000\",\n  \"amountCollected\": 1200\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
         {
           "name": "Propose a new time",
           "request": {

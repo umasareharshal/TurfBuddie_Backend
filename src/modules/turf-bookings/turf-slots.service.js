@@ -12,9 +12,9 @@ import { runTransaction } from '#src/core/db/transaction.js';
 import { BadRequestError, ConflictError, NotFoundError } from '#src/core/errors/index.js';
 import { logger } from '#src/core/logger.js';
 import { formatIst, toIst } from '#src/modules/coaching/trial-time.js';
+import { bookingStats } from '#src/modules/turf-ops/turf-ledger.js';
 
 import { TURF_SLOT_LIMIT } from './turf-booking.model.js';
-import { visibleToPartner } from './turf-booking-states.js';
 import { turfBookingsRepository as repo } from './turf-bookings.repository.js';
 import { partnerTurf, turfBookingsService } from './turf-bookings.service.js';
 import {
@@ -77,29 +77,35 @@ const slotsView = (slots, now) => {
 };
 
 export const turfSlotsService = {
-  /** GET /api/partners/me/turfs: the caller's turfs (admins: every turf) with today's counts. */
+  /**
+   * GET /api/partners/me/turfs: the caller's turfs (admins: every turf) with today's counts.
+   *
+   * The counts come from `Turfs.timeSlots`, where every booking path writes (online orders,
+   * slot-booking mirrors, offline bookings). They used to come from `turfBookings` only, so
+   * paid online orders and offline bookings never showed in the owner's "today" numbers.
+   */
   async listTurfs(identity, now = new Date()) {
     const states = await repo.listTurfs({ ownerId: identity.isAdmin ? null : identity.uid });
     const today = toIst(now).date;
-    return Promise.all(
-      states.filter(Boolean).map(async ({ turf, slots }) => {
-        const todays = (await repo.listByTurfAndDate(turf.id, today)).filter(visibleToPartner);
-        return {
-          id: turf.id,
-          name: turf.name,
-          address: turf.address,
-          city: turf.city,
-          active: turf.active !== false,
-          sports: turf.sport,
-          formats: turf.formats,
-          slots: { active: slots.filter((s) => s.active).length, total: slots.length },
-          today: {
-            date: today,
-            bookings: todays.filter((b) => b.status !== 'cancelled').length,
-          },
-        };
-      }),
-    );
+    return states.filter(Boolean).map(({ turf, slots, legacy }) => {
+      const stats = bookingStats(turf, legacy, today, now);
+      return {
+        id: turf.id,
+        name: turf.name,
+        address: turf.address,
+        city: turf.city,
+        active: turf.active !== false,
+        price: turf.price ?? null,
+        imageurl: turf.imageurl || null,
+        rating: turf.rating ?? null,
+        sports: turf.sport,
+        formats: turf.formats,
+        amenities: turf.amenities,
+        slots: { active: slots.filter((s) => s.active).length, total: slots.length },
+        today: stats.today,
+        upcoming: stats.upcoming,
+      };
+    });
   },
 
   async list(identity, turfId, now = new Date()) {

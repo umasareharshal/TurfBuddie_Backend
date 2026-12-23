@@ -7,6 +7,7 @@ import { requireAuth, requireRole } from '#src/middlewares/auth.js';
 import { ipRateLimit } from '#src/middlewares/rate-limit.js';
 import { validate } from '#src/middlewares/validate.js';
 
+import { coachLedgerService } from './coach-ledger.service.js';
 import { coachPayouts } from './coach-payouts.js';
 import { coachesRepository } from './coaches.repository.js';
 import { enrollmentViews, enrollmentsService } from './enrollments.service.js';
@@ -38,6 +39,7 @@ import {
 } from './plans.schema.js';
 import { plansService } from './plans.service.js';
 import { sessionsService } from './sessions.service.js';
+import { coachLedgerQuery } from './trials.schema.js';
 
 const firstIssue = { firstIssueMessage: true };
 const buyLimit = ipRateLimit({ windowMs: 60_000, limit: 20 });
@@ -99,6 +101,19 @@ coachPlanRoutes.get(
 coachPlanRoutes.get('/me/payout', requireRole('coach'), async (req, res) => {
   sendSuccess(res, await coachPayouts.finance(await ownCoachId(req.auth.uid)));
 });
+
+// GET /api/coaches/me/ledger?groupBy=day|month&type=all|trial|plan&from=&to=&limit=&cursor=
+// (coach): trials and plan payments by India day / month with earnings, plus the profile.
+// Completes /me/trial-ledger (trials only) and /me/payout (commission settings).
+coachPlanRoutes.get(
+  '/me/ledger',
+  requireRole('coach'),
+  validate({ query: coachLedgerQuery }, firstIssue),
+  async (req, res) => {
+    const { page, ...ledger } = await coachLedgerService.forCoach(req.auth.uid, req.query);
+    sendSuccess(res, ledger, 200, page);
+  },
+);
 
 // GET /api/coaches/me/sessions?from=&to= (coach): sessions with students and attendance
 coachPlanRoutes.get(
@@ -290,6 +305,16 @@ enrollmentRoutes.post(
  * @param {import('express').Router} coachingAdmin the /api/admin/coaching router
  */
 export function registerPlanAdminRoutes(coachAdmin, coachingAdmin) {
+  // GET /api/admin/coaches/:coachId/ledger (same query as GET /api/coaches/me/ledger)
+  coachAdmin.get(
+    '/:coachId/ledger',
+    validate({ params: coachIdOnlyParams, query: coachLedgerQuery }, firstIssue),
+    async (req, res) => {
+      const { page, ...ledger } = await coachLedgerService.forAdmin(req.params.coachId, req.query);
+      sendSuccess(res, ledger, 200, page);
+    },
+  );
+
   coachAdmin.get('/:coachId/plans', validate({ params: coachIdOnlyParams }), async (req, res) => {
     sendSuccess(res, await plansService.listForCoach(req.params.coachId));
   });

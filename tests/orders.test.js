@@ -42,9 +42,13 @@ const state = vi.hoisted(() => {
   };
   const fakeAuth = {
     async verifyIdToken(token) {
-      const match = /^test:user:(.+)$/.exec(token);
+      const match = /^test:(user|owner|admin):(.+)$/.exec(token);
       if (!match) throw Object.assign(new Error('bad'), { code: 'auth/argument-error' });
-      return { uid: match[1] };
+      return {
+        uid: match[2],
+        ...(match[1] === 'owner' && { role: 'owner' }),
+        ...(match[1] === 'admin' && { admin: true }),
+      };
     },
   };
   const notified = []; // order notification events fired (dispatcher mocked)
@@ -148,7 +152,12 @@ vi.mock('#src/modules/notifications/notification-deliveries.repository.js', () =
 }));
 
 vi.mock('#src/modules/turfs/turfs.repository.js', () => ({
-  turfsRepository: { findById: async (id) => state.db.turfs.get(id) ?? null },
+  turfsRepository: {
+    findById: async (id) => state.db.turfs.get(id) ?? null,
+    list: async () => [...state.db.turfs.values()],
+    listByOwner: async (ownerId) =>
+      [...state.db.turfs.values()].filter((t) => t.ownerId === ownerId),
+  },
 }));
 
 vi.mock('#src/modules/bookings/bookings.repository.js', async () => {
@@ -463,6 +472,7 @@ beforeEach(() => {
     name: 'Test Turf Alpha',
     price: 800,
     active: true,
+    ownerId: 'testOwnerUid000000000001',
     raw: { name: 'Test Turf Alpha' },
   });
   db.accounts.set(UID, { balance: 300, holds: {} });
@@ -1406,5 +1416,109 @@ describe('retired checkouts', () => {
         expect.objectContaining({ paymentId: `pay_OLD_${kind}`, speed: 'normal' }),
       ]);
     }
+  });
+});
+
+describe('online bookings reach the owner and admin (Turfs.timeSlots)', () => {
+  const OWNER_AUTH = { Authorization: 'Bearer test:owner:testOwnerUid000000000001' };
+  const ADMIN_AUTH = { Authorization: 'Bearer test:admin:testAdminUid000000000001' };
+
+  it('a paid order shows in the owner and admin bookings, earnings and schedule, and locks the hours', async () => {
+    const { toIst, addMinutes } = await import('#src/modules/coaching/trial-time.js');
+    const { toSlotDate } = await import('#src/modules/bookings/booking-date.js');
+    const date = toIst(addMinutes(new Date(), 24 * 60)).date;
+    const { daySlot, monthSlot } = toSlotDate(date);
+    seedCart({ bookingDate: date, daySlot, monthSlot });
+    const base = `/api/partners/me/turfs/${TURF_ID}`;
+    const scheduleOf = async () =>
+      (await request(app).get(`${base}/schedule`).query({ date }).set(OWNER_AUTH)).body.data.slots;
+    const stateOf = (slots, label) => slots.find((s) => s.timeSlot === label).status;
+
+    const res = await createOrder(fullBody);
+    expect(res.status).toBe(201);
+    const { order: created, checkout } = res.body.data;
+
+    // While the customer pays: held, not a booking yet, and nobody can take the hour.
+    expect(stateOf(await scheduleOf(), '9 AM - 10 AM')).toBe('held');
+    let owner = await request(app).get('/api/partners/me/bookings').set(OWNER_AUTH);
+    expect(owner.body.data.summary.bookings).toBe(0);
+    const offlineBody = {
+      date,
+      timeSlots: ['9 AM - 10 AM'],
+      customer: { type: 'guest', name: 'Walk In', phone: '9876543210' },
+      payment: { status: 'paid', method: 'cash' },
+    };
+    expect(
+      (await request(app).post(`${base}/offline-bookings`).set(OWNER_AUTH).send(offlineBody))
+        .status,
+    ).toBe(409);
+
+    // Razorpay captures; the webhook confirms the order.
+    const payment = {
+      id: 'pay_OWNERVIEW1',
+      order_id: checkout.razorpayOrderId,
+      amount: checkout.amount,
+    };
+    expect((await webhook('payment.captured', payment)).status).toBe(200);
+    expect(order(created.orderId).status).toBe('confirmed');
+
+    const slots = await scheduleOf();
+    expect(stateOf(slots, '9 AM - 10 AM')).toBe('booked');
+    expect(stateOf(slots, '10 AM - 11 AM')).toBe('booked');
+    expect(slots.find((s) => s.timeSlot === '9 AM - 10 AM').booking).toMatchObject({
+      source: 'online',
+      paymentStatus: 'paid',
+      reference: created.orderId,
+    });
+
+    owner = await request(app).get('/api/partners/me/bookings').set(OWNER_AUTH);
+    const stored = confirmedBookings();
+    const commission = stored.reduce((sum, b) => sum + b.commission, 0);
+    expect(owner.body.data.summary).toMatchObject({
+      bookings: 1,
+      slotsBooked: 2,
+      // What the customer paid: 2 x 800 + the platform fee (stored per hour by the order).
+      revenue: {
+        total: created.amount,
+        online: created.amount,
+        offline: 0,
+        collected: created.amount,
+      },
+    });
+    expect(created.amount).toBe(1612);
+    expect(owner.body.data.summary.revenue.ownerEarnings).toBeCloseTo(
+      created.amount - commission,
+      2,
+    );
+    expect(owner.body.data.bookings[0]).toMatchObject({
+      id: created.orderId,
+      date,
+      timeSlots: ['9 AM - 10 AM', '10 AM - 11 AM'],
+      source: 'online',
+      status: 'confirmed',
+      customer: { userUid: UID, type: 'registered' },
+      payment: { status: 'paid', amount: created.amount, transactionId: 'pay_OWNERVIEW1' },
+    });
+
+    const admin = await request(app).get('/api/admin/bookings').set(ADMIN_AUTH);
+    expect(admin.body.data.summary).toMatchObject({
+      bookings: 1,
+      turfsBooked: 1,
+      revenue: { total: created.amount },
+    });
+
+    // Booked hours stay locked for offline bookings and cannot be disabled or re-opened.
+    expect(
+      (await request(app).post(`${base}/offline-bookings`).set(OWNER_AUTH).send(offlineBody))
+        .status,
+    ).toBe(409);
+    const hours = { date, timeSlots: ['10 AM - 11 AM'] };
+    expect(
+      (await request(app).post(`${base}/schedule/disable`).set(OWNER_AUTH).send(hours)).status,
+    ).toBe(409);
+    expect(
+      (await request(app).post(`${base}/schedule/enable`).set(OWNER_AUTH).send(hours)).status,
+    ).toBe(409);
+    expect(confirmedBookings()).toHaveLength(2);
   });
 });

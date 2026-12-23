@@ -1,0 +1,152 @@
+# GitHub Actions -> AWS access for deploying to Lightsail, without long-lived keys (OIDC).
+# Upload once: AWS Console > CloudFormation > Create stack > Upload a template file.
+# Docs: docs/deploy-aws.md
+#
+# Creates:
+#   - the GitHub OIDC identity provider (skip it if the account already has one: set
+#     CreateOidcProvider=false)
+#   - turfbuddie-deploy-dev:  only the develop branch of the repo can assume it; it may deploy
+#                             only to Lightsail container services tagged turfbuddie-env=dev
+#   - turfbuddie-deploy-prod: only version tags (vX.Y.Z, pushed from main; the release-tags
+#                             ruleset lets only admins create them); services tagged
+#                             turfbuddie-env=prod
+#
+# Limits AWS cannot express: the read actions (GetContainerServices, GetContainerImages,
+# GetContainerServiceDeployments) and CreateContainerServiceRegistryLogin take no resource, so
+# both roles can read every container service's settings in the account. Keep this account for
+# TurfBuddie only, and treat write access to develop / release tags as access to both
+# environments.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: TurfBuddie backend - GitHub OIDC deploy roles for Lightsail (dev and prod)
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    Default: umasareharshal/TurfBuddie_Backend
+    AllowedPattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+    Description: owner/name of the GitHub repository allowed to deploy
+  GitHubRepositoryWithIds:
+    Type: String
+    Default: umasareharshal@359440597/TurfBuddie_Backend@1500841957
+    AllowedPattern: '[A-Za-z0-9_.-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+'
+    Description: >-
+      The same repository as GitHub now names it in its sign-in token: owner@ownerId/name@repoId
+      (immutable ids, so a renamed or re-created repository cannot deploy). See docs/deploy-aws.md
+  CreateOidcProvider:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: false if IAM > Identity providers already lists token.actions.githubusercontent.com
+
+Conditions:
+  MakeOidcProvider: !Equals [!Ref CreateOidcProvider, 'true']
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployDevRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: turfbuddie-deploy-dev
+      Description: GitHub Actions (develop branch) deploys the dev Lightsail container service
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # Either form GitHub uses for the subject; a list means "any of these".
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubRepositoryWithIds}:ref:refs/heads/develop
+                  - !Sub repo:${GitHubRepository}:ref:refs/heads/develop
+      Policies:
+        - PolicyName: lightsail-deploy-dev
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: DeployToDevServiceOnly
+                Effect: Allow
+                Action:
+                  - lightsail:RegisterContainerImage
+                  - lightsail:CreateContainerServiceDeployment
+                  - lightsail:DeleteContainerImage
+                Resource: !Sub arn:${AWS::Partition}:lightsail:*:${AWS::AccountId}:ContainerService/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/turfbuddie-env: dev
+              # These actions take no resource in IAM (read-only, plus the image push login).
+              - Sid: ReadContainerServices
+                Effect: Allow
+                Action:
+                  - lightsail:GetContainerServices
+                  - lightsail:GetContainerServiceDeployments
+                  - lightsail:GetContainerImages
+                  - lightsail:CreateContainerServiceRegistryLogin
+                # trivy:ignore:AVD-AWS-0057 (these actions have no resource-level permissions)
+                Resource: '*'
+
+  DeployProdRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: turfbuddie-deploy-prod
+      Description: GitHub Actions (version tags vX.Y.Z) deploys the prod Lightsail container service
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              # Release tags only (the workflow also checks the tag is on main and matches
+              # package.json). Either form GitHub uses for the subject; a list means "any of these".
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubRepositoryWithIds}:ref:refs/tags/v*
+                  - !Sub repo:${GitHubRepository}:ref:refs/tags/v*
+      Policies:
+        - PolicyName: lightsail-deploy-prod
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: DeployToProdServiceOnly
+                Effect: Allow
+                Action:
+                  - lightsail:RegisterContainerImage
+                  - lightsail:CreateContainerServiceDeployment
+                  - lightsail:DeleteContainerImage
+                Resource: !Sub arn:${AWS::Partition}:lightsail:*:${AWS::AccountId}:ContainerService/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/turfbuddie-env: prod
+              # These actions take no resource in IAM (read-only, plus the image push login).
+              - Sid: ReadContainerServices
+                Effect: Allow
+                Action:
+                  - lightsail:GetContainerServices
+                  - lightsail:GetContainerServiceDeployments
+                  - lightsail:GetContainerImages
+                  - lightsail:CreateContainerServiceRegistryLogin
+                # trivy:ignore:AVD-AWS-0057 (these actions have no resource-level permissions)
+                Resource: '*'
+
+Outputs:
+  DevRoleArn:
+    Description: GitHub repository variable AWS_ROLE_ARN_DEV
+    Value: !GetAtt DeployDevRole.Arn
+  ProdRoleArn:
+    Description: GitHub repository variable AWS_ROLE_ARN_PROD
+    Value: !GetAtt DeployProdRole.Arn

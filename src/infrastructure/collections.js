@@ -6,6 +6,7 @@ import { getDb } from '#src/infrastructure/firebase.js';
  * See docs/db-schema.md for the fields of each collection.
  */
 export const COLLECTIONS = Object.freeze({
+  ACCOUNT_DELETION_REQUESTS: 'accountDeletionRequests', // new: user -> admin deletion requests
   ADMINS: 'admins',
   BANNERS: 'banners',
   CARTS: 'carts',
@@ -28,6 +29,9 @@ export const COLLECTIONS = Object.freeze({
   LOYALTY_POINTS: 'loyalty_points',
   LEDGER_ENTRIES: 'ledgerEntries',
   NOTIFICATION_DELIVERIES: 'notificationDeliveries', // new: one per order event x recipient x channel
+  // new: notificationInbox/{uid} { unreadCount }, items in its `items` subcollection (one per
+  // notification sent to that account: in-app list, read / unread)
+  NOTIFICATION_INBOX: 'notificationInbox',
   ORDERS: 'orders', // new: Orders API (FULL / SPLIT payments)
   OWNERS: 'owners',
   PAYMENT_EVENTS: 'paymentEvents',
@@ -39,6 +43,7 @@ export const COLLECTIONS = Object.freeze({
   REFERRALS: 'referrals',
   SPLIT_GROUPS: 'splitGroups',
   SQUAD_LISTINGS: 'squadListings',
+  SQUAD_INVITES: 'squadInvites', // new: Fill My Squad invites, doc id = {listingId}_{captainUid}
   TOURNAMENTS: 'Tournaments',
   TURFS: 'Turfs',
   TURF_BOOKINGS: 'turfBookings', // new: Partner App slot bookings, one per booking
@@ -55,6 +60,7 @@ export const COLLECTIONS = Object.freeze({
 
 export const SUBCOLLECTIONS = Object.freeze({
   TOURNAMENT_TEAMS: 'teams',
+  NOTIFICATION_ITEMS: 'items', // notificationInbox/{uid}/items/{notificationId}
 });
 
 /** @returns {import('firebase-admin/firestore').CollectionReference} */

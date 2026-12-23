@@ -20,15 +20,18 @@ The rules every developer follows on this repository. How to report a vulnerabil
 **Never** commit, paste or log a secret: no keys in code, tests, fixtures, Postman files, PR
 descriptions, issues or chat.
 
-| Secret                                                            | Local development                        | CI                                    | Production (AWS, phase 7) |
-| ----------------------------------------------------------------- | ---------------------------------------- | ------------------------------------- | ------------------------- |
-| Firebase service account (`FIREBASE_SERVICE_ACCOUNT_KEY/_PATH`)   | `secrets/*.json` (git-ignored)           | `FIREBASE_DEV_SERVICE_ACCOUNT` secret | AWS secret store          |
-| `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`                  | `.env.development` (test-mode keys)      | Not needed (tests fake Razorpay)      | AWS secret store          |
-| `OTP_HMAC_SECRET`                                                 | `.env.*`                                 | Random per run                        | AWS secret store          |
-| `WEBHOOK_SECRET`, `HELLOTICK_WEBHOOK_SECRET`, `HELLOTICK_API_KEY` | `.env.*`                                 | Not needed                            | AWS secret store          |
-| `SMTP_PASSWORD`                                                   | `.env.development` (Ethereal test inbox) | Not needed                            | AWS secret store          |
+| Secret                                                            | Local development                        | CI                                    | Production (AWS) |
+| ----------------------------------------------------------------- | ---------------------------------------- | ------------------------------------- | ---------------- |
+| Firebase service account (`FIREBASE_SERVICE_ACCOUNT_KEY/_PATH`)   | `secrets/*.json` (git-ignored)           | `FIREBASE_DEV_SERVICE_ACCOUNT` secret | AWS secret store |
+| `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`                  | `.env.development` (test-mode keys)      | Not needed (tests fake Razorpay)      | AWS secret store |
+| `OTP_HMAC_SECRET`                                                 | `.env.*`                                 | Random per run                        | AWS secret store |
+| `WEBHOOK_SECRET`, `HELLOTICK_WEBHOOK_SECRET`, `HELLOTICK_API_KEY` | `.env.*`                                 | Not needed                            | AWS secret store |
+| `SMTP_PASSWORD`                                                   | `.env.development` (Ethereal test inbox) | Not needed                            | AWS secret store |
 
-- **AWS secret store** means Secrets Manager (with ECS) or the service's encrypted environment settings (with Lightsail); chosen in phase 7.
+- **AWS secret store** means the environment variables of the Lightsail container service's
+  deployment (one service per environment, entered in the Lightsail console; see
+  [deploy-aws.md](deploy-aws.md)). GitHub never holds them: each deploy copies them from the
+  current deployment.
 - `.env.*` (except `.env.example`) and `secrets/` are git-ignored. `.env.example` contains
   names and safe defaults only.
 - CI secrets live in **Settings > Secrets and variables > Actions** (and **Dependabot** for
@@ -58,8 +61,9 @@ descriptions, issues or chat.
   SHA-256 checksums; Semgrep runs from an image pinned by digest. To update, see
   [CI_CD_WORKFLOW.md](CI_CD_WORKFLOW.md#updating-tools).
 - **Installs:** CI runs `npm ci --ignore-scripts`, so dependency install scripts never run.
-- **PRs never deploy** and never get production credentials. Deployment runs only from version
-  tags on `main` (phase 7), behind manual approval.
+- **PRs never deploy** and never get production credentials. Deployment runs only on pushes to
+  `develop` (dev) and `main` (prod), after CI and Security pass, through GitHub OIDC roles that
+  only those branches can assume. No AWS keys are stored in GitHub.
 
 ## 5. Dependencies
 

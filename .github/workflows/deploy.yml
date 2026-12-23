@@ -1,0 +1,197 @@
+# Deploys to AWS Lightsail (container services) after CI and Security pass:
+#   push to develop          -> dev   (DEV Firebase, Razorpay test keys)
+#   tag vX.Y.Z (on main)     -> prod  (production Firebase, Razorpay live keys), then the
+#                               GitHub Release for that tag is published
+# Merging into main does not deploy: prod changes only when a version tag is pushed. The tag
+# must equal "v" + package.json version and point to a commit on main. CI and Security run here
+# as reusable workflows. PRs and work branches never deploy.
+# By hand (Actions > Deploy > Run workflow): on develop it redeploys dev; on a tag it redeploys
+# that version to prod, which is also how to roll back (pick the last good tag).
+#
+# AWS access: GitHub OIDC roles from infra/github-deploy-roles.yml; no AWS keys in GitHub.
+# App settings and secrets live in the Lightsail service (console), never in GitHub.
+# Until the repository variables are set, the image is still built and scanned and the deploy
+# is skipped with a notice. Docs: docs/deploy-aws.md
+name: Deploy
+
+on:
+  push:
+    branches: [develop]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deploy per environment at a time; a newer one waits for the running one.
+  group: deploy-${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  FAIL_SEVERITY: ${{ vars.SECURITY_FAIL_SEVERITY || 'HIGH' }}
+  # Pinned tools; update together with their checksums (docs/CI_CD_WORKFLOW.md).
+  TRIVY_VERSION: 0.76.2 # same as security.yml
+  TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+  LIGHTSAILCTL_VERSION: 1.0.8
+  LIGHTSAILCTL_SHA256: 73108f256907306ddd7fc90ff9209b8e9b256a14586c31d63222b4f58281d146
+
+jobs:
+  release-check:
+    name: Check release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Refuse other refs
+        if: github.ref != 'refs/heads/develop' && !startsWith(github.ref, 'refs/tags/v')
+        run: |
+          echo "::error::Deploy runs on develop (dev) or a version tag vX.Y.Z (prod), not on ${GITHUB_REF}. To deploy prod, tag main (docs/BRANCHING_STRATEGY.md#release-workflow)."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Tag matches package.json and is on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version. Bump it with 'npm version <patch|minor|major> --no-git-tag-version' in a PR first."
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG points to a commit that is not on main. Prod is deployed from main only."
+            exit 1
+          fi
+          echo "::notice title=Release::$TAG ($GITHUB_SHA) will be deployed to prod."
+
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    # Only the secret CI declares (integration tests, manual runs only).
+    secrets:
+      FIREBASE_DEV_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT }}
+
+  security:
+    name: Security
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write # only used when CODE_SCANNING_ENABLED=true
+
+  deploy:
+    name: Build, scan and deploy (${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || 'dev' }})
+    needs: [release-check, ci, security]
+    if: github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for the AWS role
+    env:
+      TARGET: ${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || 'dev' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      ROLE_ARN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.AWS_ROLE_ARN_PROD || vars.AWS_ROLE_ARN_DEV }}
+      SERVICE: ${{ startsWith(github.ref, 'refs/tags/v') && vars.LIGHTSAIL_SERVICE_PROD || vars.LIGHTSAIL_SERVICE_DEV }}
+      APP_URL: ${{ startsWith(github.ref, 'refs/tags/v') && vars.PROD_URL || vars.DEV_URL }}
+      IMAGE: turfbuddie-backend:${{ github.sha }}
+    steps:
+      - name: Check AWS is set up
+        id: setup
+        run: |
+          if [ -z "$ROLE_ARN" ] || [ -z "$SERVICE" ]; then
+            if [ "$TARGET" = prod ]; then
+              # A release tag must never look released without being deployed.
+              echo "::error title=Prod not set up::Set the repository variables AWS_ROLE_ARN_PROD and LIGHTSAIL_SERVICE_PROD before tagging a release. See docs/deploy-aws.md."
+              exit 1
+            fi
+            echo "::notice title=Deploy skipped::Set the repository variables AWS_ROLE_ARN_${TARGET^^} and LIGHTSAIL_SERVICE_${TARGET^^} (Settings > Secrets and variables > Actions > Variables) to deploy ${GITHUB_REF_NAME} to ${TARGET}. See docs/deploy-aws.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Build the image
+        run: |
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$IMAGE" .
+      - name: Install Trivy (checksum verified)
+        run: |
+          file="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${file}"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/$file" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" trivy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan the image (Trivy)
+        # Unfixed OS advisories have nothing to upgrade to; Dependabot's base image updates and
+        # the next deploy pick up their fixes.
+        run: trivy image --scanners vuln --ignore-unfixed --quiet --format json --output trivy-image.json "$IMAGE"
+      - name: Upload image scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image-${{ env.TARGET }}
+          path: trivy-image.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Report and gate (image)
+        run: node .github/scripts/security-report.mjs trivy trivy-image.json
+      - name: Sign in to AWS (OIDC)
+        if: steps.setup.outputs.ready == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: github-deploy-${{ env.TARGET }}-${{ github.run_id }}
+      - name: Install lightsailctl (checksum verified)
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          file="lightsailctl_${LIGHTSAILCTL_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/aws/lightsailctl/releases/download/v${LIGHTSAILCTL_VERSION}/${file}"
+          echo "${LIGHTSAILCTL_SHA256}  $RUNNER_TEMP/$file" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/lightsailctl"
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/lightsailctl"
+          echo "$RUNNER_TEMP/lightsailctl" >> "$GITHUB_PATH"
+      - name: Deploy to Lightsail
+        id: deploy
+        if: steps.setup.outputs.ready == 'true'
+        run: bash .github/scripts/lightsail-deploy.sh "$SERVICE" "$IMAGE"
+      - name: Health check
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          URL: ${{ env.APP_URL || steps.deploy.outputs.url }}
+        run: bash .github/scripts/health-check.sh "$URL"
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: deploy
+    # Only for a pushed tag; a manual redeploy of an older tag keeps its existing release.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the release
+    steps:
+      - name: Create the release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+          else
+            gh release create "$TAG" --repo "$REPO" --verify-tag --generate-notes --title "$TAG"
+          fi

@@ -16,6 +16,7 @@ vi.mock('#src/infrastructure/firebase.js', () => ({
   getAdminAuth: () => ({
     verifyIdToken: async (token) => {
       if (TOKENS[token]) return TOKENS[token];
+      if (token === 'no-credentials') throw new Error('Firebase credentials missing');
       throw Object.assign(new Error('bad token'), { code: 'auth/argument-error' });
     },
   }),
@@ -108,6 +109,11 @@ describe('requireAuth / optionalAuth (Bearer only)', () => {
     expect((await request(app).get('/optional').set(bearer('admin-token'))).body.auth.isAdmin).toBe(
       true,
     );
+  });
+
+  it('answers 500, not 401, when the server cannot verify tokens (e.g. missing credentials)', async () => {
+    expect((await request(app).get('/user').set(bearer('no-credentials'))).status).toBe(500);
+    expect((await request(app).get('/optional').set(bearer('no-credentials'))).status).toBe(500);
   });
 });
 

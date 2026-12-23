@@ -1,5 +1,6 @@
 /**
- * Reminder pushes. Run every 5 minutes (a scheduled job once deployed): split payment
+ * Reminder pushes. Run every 5 minutes (the deployed server runs it itself:
+ * src/modules/jobs/scheduler.js; this script is for one-off runs): split payment
  * deadlines, games, Fill My Squad outcome reports and tournaments. See
  * src/modules/notifications/reminder-jobs.js and docs/push-notifications.md.
  *

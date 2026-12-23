@@ -1,0 +1,23 @@
+# Only package*.json, src/ and scripts/ go into the image (see Dockerfile).
+# Never: settings and credentials
+.env
+.env.*
+secrets/
+*.pem
+*.key
+# Not needed at runtime
+node_modules/
+.git/
+.github/
+.vscode/
+.idea/
+coverage/
+tests/
+docs/
+postman/
+infra/
+*.md
+*.log
+*.pdf
+Dockerfile
+.dockerignore

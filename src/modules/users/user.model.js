@@ -4,6 +4,16 @@ import { fields } from '#src/core/db/fields.js';
 import { firstPresent, toStringArray } from '#src/core/db/values.js';
 import { squadStatsSchema } from '#src/modules/squad/listing.model.js';
 
+/**
+ * `accountStatus`: missing on most documents (= active). "deactivated" once an admin processed
+ * the account's deletion request (modules/account): the Firebase account is disabled too, the
+ * documents themselves (bookings, payments, ledger) are kept for the records.
+ */
+export const ACCOUNT_STATUS = Object.freeze({
+  ACTIVE: 'active',
+  DEACTIVATED: 'deactivated',
+});
+
 const userReadSchema = z
   .object({
     uid: fields.string(), // missing in about half of the docs; the doc id is the uid
@@ -30,6 +40,10 @@ const userReadSchema = z
     updatedAt: fields.date(),
     lastLoginAt: fields.date(),
     squadStats: fields.map(), // Fill My Squad reliability, see modules/squad
+    accountStatus: fields.lower(),
+    deactivatedAt: fields.date(),
+    deactivatedBy: fields.string(),
+    deletionRequestId: fields.string(),
   })
   .transform(({ fullname, phone, phoneNumber, fcmToken, fcmTokens, ...user }) => ({
     ...user,
@@ -37,6 +51,7 @@ const userReadSchema = z
     /** Best available phone number: verified WhatsApp number first, then the legacy fields. */
     phone: firstPresent(user.phoneE164, user.mobile, phone, phoneNumber),
     fcmTokens: [...new Set([...fcmTokens, ...toStringArray([fcmToken])])],
+    accountStatus: user.accountStatus ?? ACCOUNT_STATUS.ACTIVE,
   }));
 
 export function normalizeUser(data) {
@@ -74,6 +89,10 @@ export const userWriteSchema = z
     createdAt: z.unknown().optional(),
     lastLoginAt: z.unknown().optional(),
     squadStats: squadStatsSchema.optional(),
+    accountStatus: z.enum(Object.values(ACCOUNT_STATUS)).optional(),
+    deactivatedAt: z.date().nullable().optional(),
+    deactivatedBy: z.string().min(1).nullable().optional(),
+    deletionRequestId: z.string().min(1).nullable().optional(),
   })
   .strict();
 

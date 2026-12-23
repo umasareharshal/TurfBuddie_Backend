@@ -36,6 +36,16 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+/**
+ * The account was deactivated (e.g. an admin processed its deletion request). 401 so the apps
+ * sign out; the code lets them show "this account has been deactivated" instead of a retry.
+ */
+export class AccountDeactivatedError extends AppError {
+  constructor(message = 'This account has been deactivated. Contact support for help.') {
+    super(message, 401, 'ACCOUNT_DEACTIVATED');
+  }
+}
+
 export class ForbiddenError extends AppError {
   constructor(message = 'You do not have permission to perform this action') {
     super(message, 403, 'FORBIDDEN');

@@ -18,7 +18,7 @@
  *
  * Pure functions, no I/O.
  */
-import { inferSlotDate, isOnSlotDate, toSlotDate } from '#src/modules/bookings/booking-date.js';
+import { isOnBookingDate, toSlotDate } from '#src/modules/bookings/booking-date.js';
 import {
   BOOKING_STATUS,
   isActiveBlocking,
@@ -107,14 +107,8 @@ export function hourLabels(slot) {
   return labels;
 }
 
-/** Whether an older booking was made for this India date (year inferred like the old code). */
-function legacyOnDate(booking, date) {
-  const slotDate = toSlotDate(date);
-  if (!isOnSlotDate(booking.monthSlot, slotDate)) return false;
-  if (!booking.bookingDate) return true; // no year to tell: assume it is this date
-  const inferred = inferSlotDate(booking.monthSlot, booking.bookingDate);
-  return !inferred || inferred.toISOString().slice(0, 10) === date;
-}
+/** Whether an older booking was made for this India date (year inferred: isOnBookingDate). */
+const legacyOnDate = (booking, date) => isOnBookingDate(booking, date);
 
 /**
  * Older bookings (`Turfs.timeSlots`, not slot-booking mirrors) that take a place on an
@@ -171,6 +165,9 @@ export function withMirror(legacyRaws, booking) {
     slotId: booking.slotId,
     court: booking.court,
     price: booking.price,
+    // Per booking, not per hour (the ledger counts a mirror booking's money once).
+    commission: booking.commission ?? 0,
+    payout: booking.ownerShare ?? booking.price,
     customerName: booking.customerName,
     bookingDate: `${booking.date}T00:00:00.000Z`,
     holdExpiresAt:

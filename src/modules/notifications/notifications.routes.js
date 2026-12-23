@@ -7,7 +7,15 @@ import { requireAuth } from '#src/middlewares/auth.js';
 import { ipRateLimit } from '#src/middlewares/rate-limit.js';
 import { validate } from '#src/middlewares/validate.js';
 
-import { registerPushTokenBody, unregisterPushTokenBody } from './notifications.schema.js';
+import { inboxService } from './inbox.service.js';
+import {
+  listNotificationsQuery,
+  markAllReadBody,
+  markReadBody,
+  notificationIdParams,
+  registerPushTokenBody,
+  unregisterPushTokenBody,
+} from './notifications.schema.js';
 import { pushProvider } from './providers/push.provider.js';
 import { pushTokensRepository } from './push-tokens.repository.js';
 
@@ -19,6 +27,13 @@ const firstIssue = { firstIssueMessage: true };
  *                              whenever FCM gives the app a new token)
  *   DELETE /push-tokens        stop pushing to this device (logout)
  *   POST   /push-tokens/test   send a test push to every device of the caller
+ *
+ * The caller's notification list (every push they were sent, stored by push.provider.js):
+ *   GET    /                         ?limit=&cursor=&unread=true&role=  newest first
+ *   GET    /unread-count             { unreadCount }
+ *   POST   /read-all                 { role? }  mark every unread one read
+ *   PATCH  /:notificationId/read     { read?: true | false }
+ *   DELETE /:notificationId
  */
 export const notificationRoutes = Router();
 
@@ -68,5 +83,48 @@ notificationRoutes.post(
       devices: result.devices ?? 0,
       dryRun: Boolean(result.dryRun),
     });
+  },
+);
+
+// ---- the caller's notification list ----------------------------------------------------------
+
+notificationRoutes.get(
+  '/',
+  validate({ query: listNotificationsQuery }, firstIssue),
+  async (req, res) => {
+    const { notifications, meta } = await inboxService.list(req.auth.uid, req.query);
+    sendSuccess(res, { notifications }, 200, meta);
+  },
+);
+
+notificationRoutes.get('/unread-count', async (req, res) => {
+  sendSuccess(res, await inboxService.unreadCount(req.auth.uid));
+});
+
+notificationRoutes.post(
+  '/read-all',
+  validate({ body: markAllReadBody }, firstIssue),
+  async (req, res) => {
+    sendSuccess(res, await inboxService.markAllRead(req.auth.uid, req.body));
+  },
+);
+
+notificationRoutes.patch(
+  '/:notificationId/read',
+  validate({ params: notificationIdParams, body: markReadBody }, firstIssue),
+  async (req, res) => {
+    sendSuccess(
+      res,
+      await inboxService.setRead(req.auth.uid, req.params.notificationId, req.body.read),
+    );
+  },
+);
+
+// After DELETE /push-tokens (declared above), so that path is never taken for an id.
+notificationRoutes.delete(
+  '/:notificationId',
+  validate({ params: notificationIdParams }),
+  async (req, res) => {
+    sendSuccess(res, await inboxService.remove(req.auth.uid, req.params.notificationId));
   },
 );

@@ -82,6 +82,25 @@ export const proposeBody = z
   })
   .strict();
 
+/**
+ * POST /api/coaching/trials/:trialId/accept-proposal { proposedStart? }: the proposal's
+ * `start.at` the customer saw (ISO); when the coach changed it meanwhile the API answers 409.
+ */
+export const acceptProposalBody = z.preprocess(
+  (v) => v ?? {},
+  z
+    .object({
+      proposedStart: z.preprocess(
+        (v) => (v === '' || v === null ? undefined : v),
+        z.iso
+          .datetime({ offset: true, error: 'proposedStart must be an ISO date-time' })
+          .transform((v) => new Date(v))
+          .optional(),
+      ),
+    })
+    .strict(),
+);
+
 export const trialIdParams = z.object({ trialId: z.string().trim().min(1).max(128) });
 export const coachTrialParams = z.object({ coachId: z.string().trim().min(1).max(128) });
 export const slotIdParams = z.object({ slotId: slotIdField });
@@ -243,3 +262,21 @@ export const availabilityBody = z
       .max(28, 'At most 28 weekly windows'),
   })
   .strict();
+
+/**
+ * GET /api/coaches/me/ledger (and the admin view): trials + plan payments grouped by India day
+ * or month. from / to: India dates (inclusive) on the booking / payment time; default this
+ * month (day view) or the last 12 months (month view). Paginated by period: `limit` periods
+ * from `cursor` (an offset, like GET /api/coaches).
+ */
+export const coachLedgerQuery = z
+  .object({
+    groupBy: z.preprocess(blank, z.enum(['day', 'month']).default('day')),
+    type: z.preprocess(blank, z.enum(['all', 'trial', 'plan']).default('all')),
+    from: z.preprocess(blank, dateField.optional()),
+    to: z.preprocess(blank, dateField.optional()),
+    limit: z.preprocess(blank, z.coerce.number().int().min(1).max(100).default(31)),
+    cursor: z.preprocess(blank, z.coerce.number().int().min(0).max(100_000).default(0)),
+    entries: z.preprocess(blank, z.stringbool().default(true)),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, 'from must be on or before to');

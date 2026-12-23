@@ -49,6 +49,21 @@ export const authAccounts = {
   /** Signs the user out on every device (their refresh tokens stop working). */
   revokeSessions: (uid) => getAdminAuth().revokeRefreshTokens(uid),
 
+  /**
+   * Disables (or enables again) the account: Firebase then refuses every login and token
+   * refresh, and verifyIdToken(token, true) rejects its ID tokens (auth/user-disabled).
+   * @returns {Promise<boolean>} false when there is no such account
+   */
+  async setDisabled(uid, disabled) {
+    try {
+      await getAdminAuth().updateUser(uid, { disabled });
+      return true;
+    } catch (err) {
+      if (isFirebaseAuthError(err, 'auth/user-not-found')) return false;
+      throw err;
+    }
+  },
+
   /** Custom token for `signInWithCustomToken` in the apps (valid for 1 hour). */
   createCustomToken: (uid, claims) => getAdminAuth().createCustomToken(uid, claims),
 
