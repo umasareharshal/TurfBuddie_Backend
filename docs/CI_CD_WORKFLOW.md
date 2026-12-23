@@ -1,8 +1,9 @@
 # CI/CD workflow
 
-GitHub Actions runs every quality and security check on pull requests and on `develop` and
-`main`, deploys `develop` to dev and `main` to prod on AWS Lightsail once those checks pass,
-and publishes releases from version tags on `main`. PR workflows never deploy.
+GitHub Actions runs every quality and security check on pull requests, on `develop` and on
+release tags. It deploys `develop` to dev, and a version tag `vX.Y.Z` on `main` to prod (then
+publishes that GitHub Release), on AWS Lightsail once those checks pass. Merging into `main`
+does not deploy. PR workflows never deploy.
 
 ## Overview
 
@@ -21,20 +22,20 @@ feature branch ── push ──► Pull request to develop   (hotfix/* and the
                                          ▼
                  squash merge to develop ──► Deploy: CI + Security ──► image scan ──► dev
                                          ▼
-                 release PR develop → main (merge commit) ──► Deploy: CI + Security ──► prod
+                 release PR develop → main (merge commit)   (no deploy)
                                          ▼
-                 tag vX.Y.Z ──► Release: verify ──► GitHub Release (no deploy)
+                 tag vX.Y.Z on main ──► Deploy: check tag + CI + Security ──► image scan ──► prod
+                                         ──► GitHub Release
 ```
 
 ## Workflows
 
-| File                             | Trigger                                                                         | Jobs (check names)                                                                 | Permissions                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `.github/workflows/ci.yml`       | PR, manual; on `main`/`develop` called by Deploy                                | Lint and format · Unit tests (Node 22/24) · Integration tests (manual runs only)   | read                                                        |
-| `.github/workflows/security.yml` | PR, manual, Mondays 08:00 IST (on `main`); on `main`/`develop` called by Deploy | SAST (Semgrep) · Dependencies and licenses (Trivy, npm audit) · Secrets (Gitleaks) | read (+ `security-events: write` for optional SARIF upload) |
-| `.github/workflows/deploy.yml`   | Push to `develop`/`main`, manual                                                | CI · Security · Build, scan and deploy (dev or prod)                               | read; deploy job `id-token: write` (AWS OIDC)               |
-| `.github/workflows/release.yml`  | Tag `vX.Y.Z` pushed                                                             | Verify release · Publish GitHub Release                                            | read; publish job `contents: write`                         |
-| `.github/dependabot.yml`         | Weekly                                                                          | Update PRs for npm, GitHub Actions and the Docker base image, into `develop`       | -                                                           |
+| File                             | Trigger                                                                       | Jobs (check names)                                                                                       | Permissions                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `.github/workflows/ci.yml`       | PR, manual; on `develop` and release tags called by Deploy                    | Lint and format · Unit tests (Node 22/24) · Integration tests (manual runs only)                         | read                                                                         |
+| `.github/workflows/security.yml` | PR, manual, Mondays 08:00 IST (on `main`); on `develop`/tags called by Deploy | SAST (Semgrep) · Dependencies and licenses (Trivy, npm audit) · Secrets (Gitleaks)                       | read (+ `security-events: write` for optional SARIF upload)                  |
+| `.github/workflows/deploy.yml`   | Push to `develop`, tag `vX.Y.Z`, manual                                       | Check release tag · CI · Security · Build, scan and deploy (dev or prod) · Publish GitHub Release (tags) | read; deploy job `id-token: write` (AWS OIDC); release job `contents: write` |
+| `.github/dependabot.yml`         | Weekly                                                                        | Update PRs for npm, GitHub Actions and the Docker base image, into `develop`                             | -                                                                            |
 
 Supporting files:
 
@@ -224,32 +225,40 @@ commit SHA; write `uses: <owner>/<action>@<sha> # <tag>`.
 
 ## Releases
 
-See [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md#release-workflow). The `Release` workflow:
+See [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md#release-workflow). Pushing a tag `vX.Y.Z` runs
+the `Deploy` workflow for prod:
 
-1. Checks the tag equals `v` + `package.json` version and that the commit is on `main`.
-2. Runs lint and unit tests on the tagged commit.
-3. Publishes a GitHub Release with notes generated from merged PRs (`-rc` tags become pre-releases).
+1. **Check release tag:** the tag equals `v` + `package.json` version and the commit is on `main`.
+2. CI and Security on the tagged commit.
+3. Build, scan and deploy to the prod Lightsail service, then a health check.
+4. **Publish GitHub Release** with notes generated from merged PRs, only after the deploy passed.
+
+Only `vX.Y.Z` tags deploy; other tags do nothing. The `release-tags` ruleset lets only
+administrators create, move or delete `v*` tags.
 
 ## Deployment
 
-`deploy.yml` deploys to **AWS Lightsail container services**: `develop` to dev, `main` to prod.
+`deploy.yml` deploys to **AWS Lightsail container services**: `develop` to dev, version tags to prod.
 Setup, settings, rollback and costs: [deploy-aws.md](deploy-aws.md).
 
-- Runs on every push to `develop` or `main` (and by hand on those branches). CI and Security
-  run inside it as reusable workflows; the deploy job needs both to pass. Never from PRs or
-  work branches.
+- Runs on every push to `develop` and on every `vX.Y.Z` tag (and by hand on `develop` or a
+  tag). CI and Security run inside it as reusable workflows; the deploy job needs both to pass.
+  Never from PRs, work branches or `main` itself.
 - Builds the Docker image, scans it with Trivy (blocks at `SECURITY_FAIL_SEVERITY`), pushes it
   to the Lightsail service and creates a deployment with the service's current settings and the
   new image. Lightsail switches traffic only when `/health` passes; a failure leaves the
   previous deployment serving. Then a health check from GitHub.
-- AWS access through **GitHub OIDC**: one IAM role per branch, from
+- AWS access through **GitHub OIDC**: one IAM role per environment (dev: `develop`; prod:
+  `v*` tags), from
   `infra/github-deploy-roles.yml`, limited to deploying to the Lightsail service tagged for that
   environment. No AWS keys in GitHub.
 - App settings and secrets stay in the Lightsail service, never in GitHub or the image.
 - The Dockerfile and the CloudFormation template are also checked by the Security workflow
   (Trivy `misconfig`).
-- Prod deploys on every merge to `main` (the release PR is the approval). Manual approval with a
-  protected GitHub environment needs a paid plan for private repositories.
+- Prod deploys only when an administrator pushes a release tag: the tag is the approval.
+  **Roll back** by running Deploy by hand on the last good tag (Actions > Deploy > Run workflow >
+  "Use workflow from" > Tags). Manual approval with a protected GitHub environment needs a paid
+  plan for private repositories.
 
 ## Validating this setup
 

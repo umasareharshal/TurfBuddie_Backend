@@ -3,8 +3,8 @@
 Two long-lived branches and short-lived work branches:
 
 - **`main`**: production. Only receives releases (from `develop`) and hotfixes. Every commit on
-  `main` is releasable and is **deployed to prod** once CI and Security pass; versions are tags
-  on `main`. Protected.
+  `main` is releasable; versions are tags `vX.Y.Z` on `main`, and **pushing a tag deploys that
+  version to prod** once CI and Security pass. Protected.
 - **`develop`**: integration. All features and fixes land here first and are tested together
   Every push deploys to the **dev** environment on AWS ([deploy-aws.md](deploy-aws.md)).
 - **Work branches** (`feature/*`, `bugfix/*`, `hotfix/*`, `chore/*`, ...): live for days, are
@@ -111,7 +111,7 @@ Versions are `MAJOR.MINOR.PATCH` (`package.json` and git tags `vX.Y.Z` on `main`
 - **MAJOR**: a breaking change for clients (any `!` commit since the last release).
 - **MINOR**: new features (`feat`).
 - **PATCH**: fixes only (`fix`, `perf`), including hotfixes.
-- Pre-releases: `v1.2.0-rc.1`, published as GitHub pre-releases.
+- Only `vX.Y.Z` tags deploy. Test release candidates on dev (`develop`) instead of `-rc` tags.
 - While the version is `0.x`, breaking changes bump MINOR. Release `1.0.0` when production
   traffic moves to this backend (phase 7).
 
@@ -136,10 +136,13 @@ git tag -a v0.2.0 -m "v0.2.0"
 git push origin v0.2.0
 ```
 
-Pushing the tag runs the **Release** workflow: it checks the tag matches `package.json` and is on
-`main`, runs lint and unit tests, and publishes a GitHub Release with notes generated from the
-merged PRs. It does not deploy: prod was already deployed when the release PR was merged into
-`main`.
+Pushing the tag runs the **Deploy** workflow for prod: it checks the tag matches `package.json`
+and is on `main`, runs CI and Security, deploys the image to the prod Lightsail service, and then
+publishes a GitHub Release with notes generated from the merged PRs. Merging the release PR alone
+does not deploy anything.
+
+**Roll back:** Actions > Deploy > Run workflow, choose the last good tag under "Use workflow
+from" > Tags, and run it. That version is redeployed to prod (its release already exists).
 
 ## Hotfix workflow
 
@@ -148,7 +151,7 @@ merged PRs. It does not deploy: prod was already deployed when the release PR wa
    (`npm version patch --no-git-tag-version`).
 3. PR `hotfix/refund-double-credit` → **`main`**, title `fix(payments): ...`. All checks apply; ask
    for an expedited review. Squash merge.
-4. Tag `main` (`v0.2.1`) as in step 3 of the release workflow.
+4. Tag `main` (`v0.2.1`) as in step 3 of the release workflow: that deploys the fix to prod.
 5. **Back-merge:** PR with head `main`, base `develop`, title `chore: merge main into develop`.
    Merge with "Create a merge commit". Without this the fix is lost in the next release.
 
@@ -163,5 +166,5 @@ git push -u origin feature/banner-delete-endpoint      # PR into develop, CI + s
 review → squash merge into develop                     # branch deleted automatically
 chore/release-v0.3.0 → develop                         # version bump
 PR develop → main "chore(release): v0.3.0"             # merge commit
-git tag -a v0.3.0 && git push origin v0.3.0            # GitHub Release created
+git tag -a v0.3.0 && git push origin v0.3.0            # prod deploy, then GitHub Release
 ```
