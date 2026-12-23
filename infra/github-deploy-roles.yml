@@ -7,12 +7,15 @@
 #     CreateOidcProvider=false)
 #   - turfbuddie-deploy-dev:  only the develop branch of the repo can assume it; it may deploy
 #                             only to Lightsail container services tagged turfbuddie-env=dev
-#   - turfbuddie-deploy-prod: only the main branch; services tagged turfbuddie-env=prod
+#   - turfbuddie-deploy-prod: only version tags (vX.Y.Z, pushed from main; the release-tags
+#                             ruleset lets only admins create them); services tagged
+#                             turfbuddie-env=prod
 #
 # Limits AWS cannot express: the read actions (GetContainerServices, GetContainerImages,
 # GetContainerServiceDeployments) and CreateContainerServiceRegistryLogin take no resource, so
 # both roles can read every container service's settings in the account. Keep this account for
-# TurfBuddie only, and treat write access to develop / main as access to both environments.
+# TurfBuddie only, and treat write access to develop / release tags as access to both
+# environments.
 AWSTemplateFormatVersion: '2010-09-09'
 Description: TurfBuddie backend - GitHub OIDC deploy roles for Lightsail (dev and prod)
 
@@ -96,7 +99,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: turfbuddie-deploy-prod
-      Description: GitHub Actions (main branch) deploys the prod Lightsail container service
+      Description: GitHub Actions (version tags vX.Y.Z) deploys the prod Lightsail container service
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
@@ -108,10 +111,12 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                # Either form GitHub uses for the subject; a list means "any of these".
+              # Release tags only (the workflow also checks the tag is on main and matches
+              # package.json). Either form GitHub uses for the subject; a list means "any of these".
+              StringLike:
                 token.actions.githubusercontent.com:sub:
-                  - !Sub repo:${GitHubRepositoryWithIds}:ref:refs/heads/main
-                  - !Sub repo:${GitHubRepository}:ref:refs/heads/main
+                  - !Sub repo:${GitHubRepositoryWithIds}:ref:refs/tags/v*
+                  - !Sub repo:${GitHubRepository}:ref:refs/tags/v*
       Policies:
         - PolicyName: lightsail-deploy-prod
           PolicyDocument:

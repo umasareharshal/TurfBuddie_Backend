@@ -4,27 +4,31 @@ The backend runs as a Docker container on **Amazon Lightsail container services*
 Mumbai region (`ap-south-1`). There are two environments, deployed by GitHub Actions
 (`.github/workflows/deploy.yml`) after CI and Security pass:
 
-| Branch    | Environment | Lightsail service | Firebase               | Razorpay  |
-| --------- | ----------- | ----------------- | ---------------------- | --------- |
-| `develop` | dev         | `turfbuddie-dev`  | DEV (`turfbuddie-dev`) | test keys |
-| `main`    | prod        | `turfbuddie-prod` | production             | live keys |
+| Deployed by            | Environment | Lightsail service | Firebase               | Razorpay  |
+| ---------------------- | ----------- | ----------------- | ---------------------- | --------- |
+| push to `develop`      | dev         | `turfbuddie-dev`  | DEV (`turfbuddie-dev`) | test keys |
+| tag `vX.Y.Z` on `main` | prod        | `turfbuddie-prod` | production             | live keys |
+
+Merging into `main` does not deploy: prod changes only when a version tag is pushed.
 
 ```text
-push to develop / main ──► Deploy workflow
+push to develop / tag vX.Y.Z ──► Deploy workflow
+                            ├─ Check release tag (tags: = package.json version, on main)
                             ├─ CI (lint, unit tests)          ┐ both must pass
                             ├─ Security (Semgrep, Trivy, ...) ┘
                             └─ build image ─► Trivy image scan ─► push to Lightsail
                                ─► new deployment (same settings, new image)
                                ─► Lightsail health check (/health) ─► traffic switches
                                ─► health check from GitHub
+                               ─► GitHub Release (tags only)
 ```
 
 - **Settings and secrets** live in each Lightsail service (environment variables of its
   deployment), entered once in the AWS console. They are never in GitHub or in the image. Each
   deploy copies the current settings and changes only the image.
 - **GitHub signs in to AWS without keys** (OIDC): `infra/github-deploy-roles.yml` creates one IAM
-  role per branch. The `develop` role can deploy only to the service tagged
-  `turfbuddie-env=dev`; the `main` role only to `turfbuddie-env=prod`.
+  role per environment. The dev role (the `develop` branch) can deploy only to the service
+  tagged `turfbuddie-env=dev`; the prod role (`v*` tags) only to `turfbuddie-env=prod`.
 - **A failed deploy changes nothing**: Lightsail moves traffic only after the new container
   answers `/health`. The previous deployment keeps serving and the workflow fails.
 - **Scheduled jobs** run inside the server (`src/modules/jobs/scheduler.js`): the order sweep
@@ -153,8 +157,9 @@ scans the image, then skips the deploy with a notice.
    Lightsail (about 5 to 10 minutes).
 3. Open `<DEV_URL>/health`: it answers `{"success":true,"data":{"status":"ok","env":"production","deployment":"dev",...}}`.
    `env` is the code mode (`NODE_ENV`, `production` on both services); `deployment` names the environment.
-4. When dev works, open the release PR `develop` → `main` and merge it (merge commit): prod
-   deploys the same way.
+4. When dev works, release to prod: bump the version, merge the release PR `develop` → `main`,
+   then push the tag `vX.Y.Z` on `main` ([BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md#release-workflow)).
+   The tag runs **Build, scan and deploy (prod)** and then publishes the GitHub Release.
 
 ### 6. Point the integrations at the new addresses
 
@@ -231,34 +236,35 @@ perform: ses:SendEmail` (`EMAIL_FROM` is not at the identity given to the stack)
 
 ## Day-to-day
 
-| Task                           | How                                                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Deploy dev / prod              | Merge into `develop` / `main`. Nothing else.                                                                                                                             |
-| Redeploy without a code change | Actions > Deploy > Run workflow, branch `develop` or `main`.                                                                                                             |
-| Change a setting or secret     | Lightsail > service > **Deployments** > **Modify your deployment** > edit the variable > **Save and deploy**. The next GitHub deploy keeps it.                           |
-| Roll back                      | Lightsail > service > **Deployments** > **Deployment history** > pick the last good version > **Modify and redeploy** (or revert the commit and merge: a normal deploy). |
-| Read logs                      | Lightsail > service > **Logs** (JSON lines; `"level":50` are errors).                                                                                                    |
-| Watch memory / CPU             | Lightsail > service > **Metrics**.                                                                                                                                       |
-| Custom domain (optional)       | Lightsail > service > **Custom domains** > create a certificate, add the DNS record it shows, then attach it. Update `DEV_URL` / `PROD_URL` and the webhooks.            |
+| Task                           | How                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy dev                     | Merge into `develop`. Nothing else.                                                                                                                                       |
+| Deploy prod                    | Release PR `develop` → `main`, then push the tag `vX.Y.Z` on `main` (an administrator).                                                                                   |
+| Redeploy without a code change | Actions > Deploy > Run workflow: branch `develop` (dev) or a tag (prod).                                                                                                  |
+| Change a setting or secret     | Lightsail > service > **Deployments** > **Modify your deployment** > edit the variable > **Save and deploy**. The next GitHub deploy keeps it.                            |
+| Roll back                      | Prod: Actions > Deploy > Run workflow on the last good tag. Or Lightsail > service > **Deployments** > **Deployment history** > pick a version > **Modify and redeploy**. |
+| Read logs                      | Lightsail > service > **Logs** (JSON lines; `"level":50` are errors).                                                                                                     |
+| Watch memory / CPU             | Lightsail > service > **Metrics**.                                                                                                                                        |
+| Custom domain (optional)       | Lightsail > service > **Custom domains** > create a certificate, add the DNS record it shows, then attach it. Update `DEV_URL` / `PROD_URL` and the webhooks.             |
 
 ## When a deploy fails
 
-| Message in the workflow                                   | Fix                                                                                                                                                                                                                                                                                   |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Deploy skipped`                                          | Set the repository variables (step 4).                                                                                                                                                                                                                                                |
-| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN variable is wrong, the run is not on `develop` / `main`, or GitHub's subject does not match the role. CloudTrail > Event history > `AssumeRoleWithWebIdentity` shows the subject GitHub sent (`userName`); it must match a `sub` value in the role's trust relationship. |
-| `not authorized to perform: lightsail:...`                | The service lacks the tag `turfbuddie-env` = `dev` / `prod` (Lightsail > service > Tags).                                                                                                                                                                                             |
-| `No deployment yet`                                       | Create the first (placeholder) deployment with the settings (step 2).                                                                                                                                                                                                                 |
-| `Service busy`                                            | Someone is deploying from the console; wait until the service is Running and re-run.                                                                                                                                                                                                  |
-| `Deployment failed`                                       | The container did not answer `/health`. Lightsail > service > **Logs**: usually a missing or wrong setting (`Invalid environment configuration`). Fix it, re-run.                                                                                                                     |
-| `Report and gate (image)` fails                           | A HIGH/CRITICAL vulnerability in the image. The job summary names the package and fixed version; see [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md).                                                                                                                      |
+| Message in the workflow                                   | Fix                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Deploy skipped` / `Prod not set up`                      | Set the repository variables (step 4). A tag never skips: it fails until prod is set up.                                                                                                                                                                                                  |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role ARN variable is wrong, the run is not on `develop` / a `v*` tag, or GitHub's subject does not match the role. CloudTrail > Event history > `AssumeRoleWithWebIdentity` shows the subject GitHub sent (`userName`); it must match a `sub` value in the role's trust relationship. |
+| `not authorized to perform: lightsail:...`                | The service lacks the tag `turfbuddie-env` = `dev` / `prod` (Lightsail > service > Tags).                                                                                                                                                                                                 |
+| `No deployment yet`                                       | Create the first (placeholder) deployment with the settings (step 2).                                                                                                                                                                                                                     |
+| `Service busy`                                            | Someone is deploying from the console; wait until the service is Running and re-run.                                                                                                                                                                                                      |
+| `Deployment failed`                                       | The container did not answer `/health`. Lightsail > service > **Logs**: usually a missing or wrong setting (`Invalid environment configuration`). Fix it, re-run.                                                                                                                         |
+| `Report and gate (image)` fails                           | A HIGH/CRITICAL vulnerability in the image. The job summary names the package and fixed version; see [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md).                                                                                                                          |
 
 ## Notes and limits
 
 - **One node per environment.** A restart or deploy has no downtime (Lightsail starts the new
   container first), but a crash means a short outage until Lightsail restarts it.
 - **Both roles can read both services' settings.** AWS has no per-service permission for the
-  Lightsail read actions. Anyone who can push to `develop` or `main` can, through a workflow,
+  Lightsail read actions. Anyone who can push to `develop` or create a `v*` tag can, through a workflow,
   read either environment's secrets. Keep write access to the repository to the team, and use
   this AWS account for TurfBuddie only. Branch protection (GitHub Pro / Team) narrows this.
 - **The npm job scripts** (`npm run payments:jobs` and so on) still work for one-off runs on a
