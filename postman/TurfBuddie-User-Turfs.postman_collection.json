@@ -1,0 +1,770 @@
+{
+  "info": {
+    "name": "TurfBuddie User – Turfs & Slots",
+    "description": "Player app: the turf list, turf details and slots. Every request here is public: no login token needed (the collection auth is \"No Auth\").\n\nSetup\n1. Import this collection. It works on its own: baseUrl, turfId and date are collection variables (Variables tab). You can also select the DEV environment (postman/TurfBuddie-DEV.postman_environment.json); its baseUrl then wins.\n2. Start the API: npm run dev (http://localhost:4000), or point baseUrl at the dev server.\n3. Run \"1. Turf list > Browse turfs\" first: it saves the first turf's id as {{turfId}} when turfId is empty. Set turfId by hand to try another turf.\n4. {{date}} (YYYY-MM-DD, India time) is set to today by the collection script when empty. Change it in the Variables tab to see another day.\n\nTwo slot systems exist; the app uses both today:\n- 3a. Slot availability: the Partner App slots (each has a slotId, price, status, spotsLeft). Book one with POST /api/turfs/{turfId}/bookings (needs login; see the TurfBuddie Partner App collection).\n- 3c. Booked hourly slots: the older hourly grid (\"3 PM - 4 PM\") used by the cart / Orders booking flow. It lists what is already taken; every other hour of the turf's timeSlots is free.\n\nApp Check: each request has an X-Firebase-AppCheck header, disabled. Enable it and set {{appCheckToken}} only against a server with APP_CHECK_MODE=enforce.\n\nResponse shapes: the turf routes (list, details, booked slots) answer the original shape ({ turfs }, { turf }, errors as { error: \"message\" }). Availability answers the standard shape ({ success, data } / { success: false, error: { code, message } }).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// {{date}} defaults to today in India (YYYY-MM-DD) when empty.",
+          "if (!pm.variables.get('date')) {",
+          "  const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);",
+          "  pm.collectionVariables.set('date', ist);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Turf list",
+      "description": "The home / search screens.",
+      "item": [
+        {
+          "name": "Browse turfs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const turfs = pm.response.json().turfs;",
+                  "pm.test('turfs array', () => pm.expect(turfs).to.be.an('array'));",
+                  "if (turfs.length && !pm.variables.get('turfId')) { pm.collectionVariables.set('turfId', turfs[0].id); console.log('turfId saved:', turfs[0].id, turfs[0].name); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Firebase-AppCheck",
+                "value": "{{appCheckToken}}",
+                "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/browse",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "browse"]
+            },
+            "description": "Every active turf for the list screen: { turfs: [...] }.\n\nEach turf: id, name, address, city, imageurl, rating, price (per hour, ₹), active, sport[], formats[], amenities[], availability (e.g. \"Open Now\"), coordinates (\"lat,lng\"), location, availableSlotsToday and totalSlots (12 standard slots, 9 AM - 9 PM; \"today\" is the UTC date).\n\nThe test saves the first turf's id as {{turfId}} when turfId is empty."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/browse",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "browse"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"turfs\": [\n    {\n      \"id\": \"8KX9y3hXWK5gJjObwn3y\",\n      \"name\": \"Aditya Turf\",\n      \"address\": \"Test address, Pune\",\n      \"city\": \"Pune\",\n      \"imageurl\": \"https://storage.googleapis.com/turfbuddie-dev.firebasestorage.app/Turf/Aditya-Turf/1797770120772_scaled.jpg?GoogleAccessId=…&Expires=…&Signature=…\",\n      \"rating\": 0,\n      \"price\": 1500,\n      \"active\": true,\n      \"sport\": [\n        \"Cricket,Football\"\n      ],\n      \"formats\": [\n        \"5v5\",\n        \"7v7\"\n      ],\n      \"amenities\": [\n        \"Parking,Floodlights\",\n        \"Parking\",\n        \"Washroom\"\n      ],\n      \"availability\": \"Open Now\",\n      \"coordinates\": \"18.087,19.68\",\n      \"location\": null,\n      \"availableSlotsToday\": 11,\n      \"totalSlots\": 13\n    },\n    {\n      \"id\": \"FFxlOsWVjyryyrq9UVhB\",\n      \"name\": \"Pritam Turf\",\n      \"address\": \"Test address, Pune\",\n      \"city\": \"Pune\",\n      \"imageurl\": \"\",\n      \"rating\": 0,\n      \"price\": 1000,\n      \"active\": true,\n      \"sport\": [\n        \"Cricket,Football\"\n      ],\n      \"formats\": [\n        \"5v5,7v7\"\n      ],\n      \"amenities\": [\n        \"Parking,Floodlights\"\n      ],\n      \"availability\": \"Open Now\",\n      \"coordinates\": \"\",\n      \"location\": null,\n      \"availableSlotsToday\": 12,\n      \"totalSlots\": 13\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Popular turfs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('turfs array', () => pm.expect(pm.response.json().turfs).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Firebase-AppCheck",
+                "value": "{{appCheckToken}}",
+                "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/popular",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "popular"]
+            },
+            "description": "The \"Popular\" row: the 6 turfs with the most bookings, most first. Same fields as Browse plus totalBookings, avgBookingPrice and slots (the hourly slots that have been booked at that turf, as labels like \"4 PM - 5 PM\")."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/popular",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "popular"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"turfs\": [\n    {\n      \"id\": \"8KX9y3hXWK5gJjObwn3y\",\n      \"name\": \"Aditya Turf\",\n      \"address\": \"Test address, Pune\",\n      \"city\": \"Pune\",\n      \"imageurl\": \"https://storage.googleapis.com/turfbuddie-dev.firebasestorage.app/Turf/Aditya-Turf/1797770120772_scaled.jpg?GoogleAccessId=…&Expires=…&Signature=…\",\n      \"rating\": 0,\n      \"price\": 1500,\n      \"active\": true,\n      \"sport\": [\n        \"Cricket,Football\"\n      ],\n      \"formats\": [\n        \"5v5\",\n        \"7v7\"\n      ],\n      \"amenities\": [\n        \"Parking,Floodlights\",\n        \"Parking\",\n        \"Washroom\"\n      ],\n      \"availability\": \"Open Now\",\n      \"coordinates\": \"18.087,19.68\",\n      \"location\": null,\n      \"totalBookings\": 18,\n      \"totalBookingAmount\": 0,\n      \"totalCommission\": 0,\n      \"totalPayout\": 0,\n      \"avgBookingPrice\": 0,\n      \"slots\": [\n        \"1 PM - 2 PM\",\n        \"10 AM - 11 AM\",\n        \"11 AM - 12 PM\",\n        \"12 PM - 1 PM\",\n        \"3 PM - 4 PM\",\n        \"4 PM - 5 PM\",\n        \"6 PM - 7 PM\",\n        \"7 PM - 8 PM\",\n        \"8 PM - 9 PM\",\n        \"9 AM - 10 AM\",\n        \"9 PM - 10 PM\"\n      ],\n      \"bookedSlots\": {\n        \"10 AM - 11 AM\": 2,\n        \"9 PM - 10 PM\": 2,\n        \"8 PM - 9 PM\": 2,\n        \"7 PM - 8 PM\": 1,\n        \"12 PM - 1 PM\": 1,\n        \"1 PM - 2 PM\": 3,\n        \"4 PM - 5 PM\": 2,\n        \"6 PM - 7 PM\": 1,\n        \"9 AM - 10 AM\": 1,\n        \"11 AM - 12 PM\": 2,\n        \"3 PM - 4 PM\": 1\n      }\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Turf details",
+      "description": "The turf details page.",
+      "item": [
+        {
+          "name": "Turf details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('same turf', () => pm.expect(pm.response.json().turf.id).to.eql(pm.variables.get('turfId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Firebase-AppCheck",
+                "value": "{{appCheckToken}}",
+                "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/{{turfId}}/public",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "{{turfId}}", "public"]
+            },
+            "description": "One turf for the details page: { turf } with the listing fields and location (id, name, address, city, imageurl, rating, price, active, sport[], formats[], amenities[], availability, coordinates, location). No bookings or owner details. Unknown turf → 404 { error: \"Turf not found\" }."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/public",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "public"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"turf\": {\n    \"id\": \"8KX9y3hXWK5gJjObwn3y\",\n    \"name\": \"Aditya Turf\",\n    \"address\": \"Test address, Pune\",\n    \"city\": \"Pune\",\n    \"imageurl\": \"https://storage.googleapis.com/turfbuddie-dev.firebasestorage.app/Turf/Aditya-Turf/1797770120772_scaled.jpg?GoogleAccessId=…&Expires=…&Signature=…\",\n    \"rating\": 0,\n    \"price\": 1500,\n    \"active\": true,\n    \"sport\": [\n      \"Cricket,Football\"\n    ],\n    \"formats\": [\n      \"5v5\",\n      \"7v7\"\n    ],\n    \"amenities\": [\n      \"Parking,Floodlights\",\n      \"Parking\",\n      \"Washroom\"\n    ],\n    \"availability\": \"Open Now\",\n    \"coordinates\": \"18.087,19.68\",\n    \"location\": null\n  }\n}"
+            },
+            {
+              "name": "404 Turf not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/public",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "public"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"error\": \"Turf not found\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Slots",
+      "description": "The slot picker of a turf for one day ({{date}}, India time).",
+      "item": [
+        {
+          "name": "3a. Slot availability of a date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const { slots } = pm.response.json().data;",
+                  "pm.test('slots array', () => pm.expect(slots).to.be.an('array'));",
+                  "const free = slots.find((s) => s.status === 'available');",
+                  "if (free) { pm.collectionVariables.set('slotId', free.slotId); console.log('slotId saved:', free.slotId, free.start, '-', free.end); }",
+                  "console.log(slots.length, 'slot(s),', slots.filter((s) => s.status === 'available').length, 'available');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Firebase-AppCheck",
+                "value": "{{appCheckToken}}",
+                "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/{{turfId}}/availability?date={{date}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "{{turfId}}", "availability"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "description": "YYYY-MM-DD, India time (required)"
+                },
+                {
+                  "key": "sport",
+                  "value": "Cricket",
+                  "description": "Optional: only slots for this sport",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Every Partner App slot of the turf that day, in start order: { success, data: { turf: { id, name, active }, date, day, slots: [...] } }.\n\nEach slot: slotId (book with this), court, sports[], formats[], start / end (HH:mm, India), startsAt (ISO), durationMinutes, price, platformFee, amount (what the player pays), priceLabel, capacity, booked, spotsLeft, full, blocked, status (available | full | blocked | past), note.\n\nslots is [] when the owner has not created Partner App slots for that turf (then use 3c). The test saves the first available slot as {{slotId}}.\n\nErrors: 400 date not YYYY-MM-DD; 404 unknown turf. Rate limit: 120 requests a minute per IP."
+          },
+          "response": [
+            {
+              "name": "200 OK (Pritam Turf, one slot)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/availability?date={{date}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "availability"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "{{date}}",
+                      "description": "YYYY-MM-DD, India time (required)"
+                    },
+                    {
+                      "key": "sport",
+                      "value": "Cricket",
+                      "description": "Optional: only slots for this sport",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turf\": {\n      \"id\": \"FFxlOsWVjyryyrq9UVhB\",\n      \"name\": \"Pritam Turf\",\n      \"active\": true\n    },\n    \"date\": \"2026-12-24\",\n    \"day\": \"thu\",\n    \"slots\": [\n      {\n        \"slotId\": \"tsl_3e9dbc2a07df\",\n        \"court\": \"Pitch A\",\n        \"sports\": [\n          \"Cricket\"\n        ],\n        \"formats\": [\n          \"8v8\"\n        ],\n        \"start\": \"16:00\",\n        \"end\": \"17:00\",\n        \"startsAt\": \"2026-12-24T10:30:00.000Z\",\n        \"durationMinutes\": 60,\n        \"price\": 500,\n        \"platformFee\": 7.5,\n        \"amount\": 507.5,\n        \"commission\": 25,\n        \"ownerShare\": 475,\n        \"priceLabel\": \"₹500\",\n        \"capacity\": 1,\n        \"booked\": 0,\n        \"spotsLeft\": 1,\n        \"full\": false,\n        \"blocked\": false,\n        \"status\": \"available\",\n        \"note\": null\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "200 OK (no Partner App slots)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/availability?date={{date}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "availability"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "{{date}}",
+                      "description": "YYYY-MM-DD, India time (required)"
+                    },
+                    {
+                      "key": "sport",
+                      "value": "Cricket",
+                      "description": "Optional: only slots for this sport",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"turf\": {\n      \"id\": \"8KX9y3hXWK5gJjObwn3y\",\n      \"name\": \"Aditya Turf\",\n      \"active\": true\n    },\n    \"date\": \"2026-12-24\",\n    \"day\": \"thu\",\n    \"slots\": []\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "3b. Slot availability for one sport",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only that sport', () => pm.response.json().data.slots.forEach((s) => pm.expect(s.sports.map((x) => x.toLowerCase())).to.include('cricket')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Firebase-AppCheck",
+                "value": "{{appCheckToken}}",
+                "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/{{turfId}}/availability?date={{date}}&sport=Cricket",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "{{turfId}}", "availability"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}"
+                },
+                {
+                  "key": "sport",
+                  "value": "Cricket",
+                  "description": "Case-insensitive"
+                }
+              ]
+            },
+            "description": "Same as 3a, only the slots that offer this sport."
+          },
+          "response": []
+        },
+        {
+          "name": "3c. Booked hourly slots of a date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('bookedSlots and heldSlots', () => { pm.expect(body.bookedSlots).to.be.an('array'); pm.expect(body.heldSlots).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Firebase-AppCheck",
+                "value": "{{appCheckToken}}",
+                "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turfs/{{turfId}}/bookings?date={{date}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["turfs", "{{turfId}}", "bookings"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "description": "YYYY-MM-DD (or an ISO date-time)"
+                }
+              ]
+            },
+            "description": "The older hourly grid (cart / Orders booking flow): what is already taken that day.\n\n{ bookedSlots: [\"3 PM - 4 PM\", ...], heldSlots: [...], bookings: [{ turfId, timeSlot, daySlot, monthSlot, status }] }\n- bookedSlots: paid or offline bookings\n- heldSlots: held while someone is paying (a split payment in progress); also not bookable\n- status: e.g. booked, booked_offline\nNo customer details. Every other hour of the turf is free. Missing date → 400 { error: \"Missing turfId or date parameter\" }."
+          },
+          "response": [
+            {
+              "name": "200 OK (two offline bookings)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/bookings?date={{date}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "bookings"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "{{date}}",
+                      "description": "YYYY-MM-DD (or an ISO date-time)"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"bookedSlots\": [\n    \"3 PM - 4 PM\",\n    \"4 PM - 5 PM\"\n  ],\n  \"heldSlots\": [],\n  \"bookings\": [\n    {\n      \"turfId\": \"8KX9y3hXWK5gJjObwn3y\",\n      \"timeSlot\": \"3 PM - 4 PM\",\n      \"daySlot\": \"Wednesday\",\n      \"monthSlot\": \"23 Dec\",\n      \"status\": \"booked_offline\"\n    },\n    {\n      \"turfId\": \"8KX9y3hXWK5gJjObwn3y\",\n      \"timeSlot\": \"4 PM - 5 PM\",\n      \"daySlot\": \"Wednesday\",\n      \"monthSlot\": \"23 Dec\",\n      \"status\": \"booked_offline\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "200 OK (nothing booked)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/bookings?date={{date}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "bookings"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "{{date}}",
+                      "description": "YYYY-MM-DD (or an ISO date-time)"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"bookedSlots\": [],\n  \"heldSlots\": [],\n  \"bookings\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Errors",
+          "item": [
+            {
+              "name": "Availability: bad date → 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Firebase-AppCheck",
+                    "value": "{{appCheckToken}}",
+                    "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/availability?date=24-12-2026",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "availability"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "24-12-2026"
+                    }
+                  ]
+                },
+                "description": "date must be YYYY-MM-DD."
+              },
+              "response": [
+                {
+                  "name": "400 Bad Request",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/turfs/{{turfId}}/availability?date=24-12-2026",
+                      "host": ["{{baseUrl}}"],
+                      "path": ["turfs", "{{turfId}}", "availability"],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "24-12-2026"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Date must be YYYY-MM-DD\",\n    \"details\": {\n      \"query\": {\n        \"formErrors\": [],\n        \"fieldErrors\": {\n          \"date\": [\n            \"Date must be YYYY-MM-DD\"\n          ]\n        }\n      }\n    },\n    \"requestId\": \"REQUEST_ID\"\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Availability: unknown turf → 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status 404', () => pm.response.to.have.status(404));"]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Firebase-AppCheck",
+                    "value": "{{appCheckToken}}",
+                    "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/noSuchTurf/availability?date={{date}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "noSuchTurf", "availability"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "{{date}}"
+                    }
+                  ]
+                },
+                "description": "A turf id that does not exist."
+              },
+              "response": [
+                {
+                  "name": "404 Not Found",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/turfs/noSuchTurf/availability?date={{date}}",
+                      "host": ["{{baseUrl}}"],
+                      "path": ["turfs", "noSuchTurf", "availability"],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "{{date}}"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Not Found",
+                  "code": 404,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Turf not found\",\n    \"requestId\": \"REQUEST_ID\"\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Turf details: unknown turf → 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status 404', () => pm.response.to.have.status(404));"]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Firebase-AppCheck",
+                    "value": "{{appCheckToken}}",
+                    "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/noSuchTurf/public",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "noSuchTurf", "public"]
+                },
+                "description": "Original error shape: { error }."
+              },
+              "response": [
+                {
+                  "name": "404 Not Found",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/turfs/noSuchTurf/public",
+                      "host": ["{{baseUrl}}"],
+                      "path": ["turfs", "noSuchTurf", "public"]
+                    }
+                  },
+                  "status": "Not Found",
+                  "code": 404,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "body": "{\n  \"error\": \"Turf not found\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "Booked slots: no date → 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Firebase-AppCheck",
+                    "value": "{{appCheckToken}}",
+                    "description": "Only needed where APP_CHECK_MODE=enforce (production). Off / monitor in DEV.",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/turfs/{{turfId}}/bookings",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["turfs", "{{turfId}}", "bookings"]
+                },
+                "description": "date is required."
+              },
+              "response": [
+                {
+                  "name": "400 Bad Request",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/turfs/{{turfId}}/bookings",
+                      "host": ["{{baseUrl}}"],
+                      "path": ["turfs", "{{turfId}}", "bookings"]
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "body": "{\n  \"error\": \"Missing turfId or date parameter\"\n}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api",
+      "description": "Local API. Dev server: its URL + /api."
+    },
+    {
+      "key": "turfId",
+      "value": "",
+      "description": "Set by Browse turfs (first turf) when empty, or by hand."
+    },
+    {
+      "key": "date",
+      "value": "",
+      "description": "YYYY-MM-DD (India). Empty = today, set by the collection script."
+    },
+    {
+      "key": "slotId",
+      "value": "",
+      "description": "Set by 3a (first available slot)."
+    },
+    {
+      "key": "appCheckToken",
+      "value": "",
+      "description": "Only for APP_CHECK_MODE=enforce."
+    }
+  ]
+}
