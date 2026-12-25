@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TurfBuddie Backend",
-    "description": "Requests for the Node.js backend (Turf_Backend).\n\nSetup:\n1. Import this collection and postman/TurfBuddie-DEV.postman_environment.json, select the DEV environment.\n2. Start the API: npm run dev (http://localhost:4000).\n3. Get tokens: npm run dev:token (user), npm run dev:token -- --as owner, npm run dev:token -- --as admin. Paste them into idToken / ownerToken / adminToken. Tokens last 1 hour.\n4. For webhook/block-slot, set webhookSecret to WEBHOOK_SECRET from .env.development.\n5. For the Auth folder, set firebaseWebApiKey (DEV project Web API key) and otpPhone (a fake 10-digit number starting with 6-9). On local DEV the OTP code is printed in the server console (OTP_DELIVERY=log).\n6. Payments: set razorpayKeySecret / razorpayWebhookSecret to the Razorpay TEST secrets from .env.development. \"Verify\" requests simulate Razorpay Checkout by signing a fake payment id, so bookings can be tested without paying; refunds (slot taken, group expired) then fail at Razorpay and are only logged.\n7. HelloTick webhook: set hellotickWebhookSecret to HELLOTICK_WEBHOOK_SECRET from .env.development.\n\nAuth: the collection sends Authorization: Bearer {{idToken}}. Public requests use No Auth, admin requests use {{adminToken}}. If appCheckToken is set, it is sent as X-Firebase-AppCheck (only needed when APP_CHECK_MODE=enforce).\n\nIDs in the environment point at the fake DEV dataset (npm run db:seed:dev).",
+    "description": "Requests for the Node.js backend (Turf_Backend).\n\nSetup:\n1. Import this collection and postman/TurfBuddie-DEV.postman_environment.json, select the DEV environment. For the deployed servers use TurfBuddie-DEV-AWS or TurfBuddie-PROD (only baseUrl is filled in; add your own tokens, and never save prod tokens in the files).\n2. Start the API: npm run dev (http://localhost:4000).\n3. Get tokens: npm run dev:token (user), npm run dev:token -- --as owner, npm run dev:token -- --as admin. Paste them into idToken / ownerToken / adminToken. Tokens last 1 hour.\n4. For webhook/block-slot, set webhookSecret to WEBHOOK_SECRET from .env.development.\n5. For the Auth folder, set firebaseWebApiKey (DEV project Web API key) and otpPhone (a fake 10-digit number starting with 6-9). On local DEV the OTP code is printed in the server console (OTP_DELIVERY=log).\n6. Payments: set razorpayKeySecret / razorpayWebhookSecret to the Razorpay TEST secrets from .env.development. \"Verify\" requests simulate Razorpay Checkout by signing a fake payment id, so bookings can be tested without paying; refunds (slot taken, group expired) then fail at Razorpay and are only logged.\n7. HelloTick webhook: set hellotickWebhookSecret to HELLOTICK_WEBHOOK_SECRET from .env.development.\n\nAuth: the collection sends Authorization: Bearer {{idToken}}. Public requests use No Auth, admin requests use {{adminToken}}. If appCheckToken is set, it is sent as X-Firebase-AppCheck (only needed when APP_CHECK_MODE=enforce).\n\nIDs in the environment point at the fake DEV dataset (npm run db:seed:dev).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -167,1164 +167,6 @@
       ]
     },
     {
-      "name": "Account deletion (user -> admin -> deactivated)",
-      "description": "A player or coach asks for their account to be deleted; an admin processes it (deactivates the account) or rejects it.\n\n**Processing deactivates, it does not delete:** the Firebase account is disabled and every session revoked, `users/{uid}.accountStatus` becomes `deactivated`, push devices are removed and a coach profile is suspended. Bookings, trials, payments, refunds and ledger entries are kept for the records.\n\n**After processing**, every API call with that account answers `401` with `error.code = \"ACCOUNT_DEACTIVATED\"` (also with an ID token issued before), Firebase refuses login and token refresh, and WhatsApp OTP verify answers `403 { \"error\": \"This account has been deactivated. Contact support for help.\" }`. Apps: on `ACCOUNT_DEACTIVATED`, sign out and show the message.\n\nOwner and admin accounts cannot ask (403): owners are closed by the team.\n\nLifecycle: `pending` -> `processed` | `rejected` (admin) | `cancelled` (user withdrew it). One pending request per account.",
-      "item": [
-        {
-          "name": "1. Request account deletion (user)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{idToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "url": "{{baseUrl}}/account/deletion-request",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"reason\": \"I no longer play in Pune\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "Body optional (`reason` up to 500 characters). 201 with the new request; 200 with the same request when one is already pending (safe to retry). Saves `deletionRequestId`."
-          },
-          "response": [
-            {
-              "name": "201 Created",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/account/deletion-request",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"reason\": \"I no longer play in Pune\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Body optional (`reason` up to 500 characters). 201 with the new request; 200 with the same request when one is already pending (safe to retry). Saves `deletionRequestId`."
-              },
-              "status": "Created",
-              "code": 201,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"status\": \"pending\",\n      \"reason\": \"I no longer play in Pune\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": null,\n      \"cancelledAt\": null,\n      \"adminNote\": null,\n      \"canCancel\": true\n    }\n  }\n}"
-            },
-            {
-              "name": "200 Already pending (same request)",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/account/deletion-request",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"reason\": \"I no longer play in Pune\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Body optional (`reason` up to 500 characters). 201 with the new request; 200 with the same request when one is already pending (safe to retry). Saves `deletionRequestId`."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"status\": \"pending\",\n      \"reason\": \"I no longer play in Pune\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": null,\n      \"cancelledAt\": null,\n      \"adminNote\": null,\n      \"canCancel\": true\n    }\n  }\n}"
-            },
-            {
-              "name": "403 Owner account",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/account/deletion-request",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"reason\": \"I no longer play in Pune\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Body optional (`reason` up to 500 characters). 201 with the new request; 200 with the same request when one is already pending (safe to retry). Saves `deletionRequestId`."
-              },
-              "status": "Forbidden",
-              "code": 403,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"FORBIDDEN\",\n    \"message\": \"Turf owner accounts are closed by the TurfBuddie team. Please contact support.\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            },
-            {
-              "name": "400 Reason too long",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/account/deletion-request",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"reason\": \"I no longer play in Pune\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Body optional (`reason` up to 500 characters). 201 with the new request; 200 with the same request when one is already pending (safe to retry). Saves `deletionRequestId`."
-              },
-              "status": "Bad Request",
-              "code": 400,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Reason must be at most 500 characters\",\n    \"details\": {\n      \"body\": {\n        \"formErrors\": [],\n        \"fieldErrors\": {\n          \"reason\": [\n            \"Reason must be at most 500 characters\"\n          ]\n        }\n      }\n    },\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const r = pm.response.json().data?.request;",
-                  "if (r) { pm.environment.set('deletionRequestId', r.id); console.log('deletionRequestId saved:', r.id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "2. My deletion request (user)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{idToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "url": "{{baseUrl}}/account/deletion-request",
-            "description": "The latest request of the caller, any status (`null` when never asked). `adminNote` is shown only for a rejected request."
-          },
-          "response": [
-            {
-              "name": "200 Pending",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/account/deletion-request",
-                "description": "The latest request of the caller, any status (`null` when never asked). `adminNote` is shown only for a rejected request."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"status\": \"pending\",\n      \"reason\": \"I no longer play in Pune\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": null,\n      \"cancelledAt\": null,\n      \"adminNote\": null,\n      \"canCancel\": true\n    }\n  }\n}"
-            },
-            {
-              "name": "200 Rejected (with the reason)",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/account/deletion-request",
-                "description": "The latest request of the caller, any status (`null` when never asked). `adminNote` is shown only for a rejected request."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"status\": \"rejected\",\n      \"reason\": \"I no longer play in Pune\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"cancelledAt\": null,\n      \"adminNote\": \"You have an unsettled split payment. Please settle it first.\",\n      \"canCancel\": false\n    }\n  }\n}"
-            },
-            {
-              "name": "200 Never asked",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/account/deletion-request",
-                "description": "The latest request of the caller, any status (`null` when never asked). `adminNote` is shown only for a rejected request."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": null\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "3. Withdraw my deletion request (user)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{idToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "url": "{{baseUrl}}/account/deletion-request/cancel",
-            "description": "Withdraws the pending request. 409 when there is none."
-          },
-          "response": [
-            {
-              "name": "200 Withdrawn",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/account/deletion-request/cancel",
-                "description": "Withdraws the pending request. 409 when there is none."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"status\": \"cancelled\",\n      \"reason\": \"I no longer play in Pune\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": null,\n      \"cancelledAt\": \"2026-12-20T10:00:00.000Z\",\n      \"adminNote\": null,\n      \"canCancel\": false\n    }\n  }\n}"
-            },
-            {
-              "name": "409 Nothing pending",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/account/deletion-request/cancel",
-                "description": "Withdraws the pending request. 409 when there is none."
-              },
-              "status": "Conflict",
-              "code": 409,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"CONFLICT\",\n    \"message\": \"You have no pending account deletion request.\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "Admin: deletion requests",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{adminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "url": "{{baseUrl}}/admin/accounts/deletion-requests?status=pending",
-            "description": "`status` optional: `pending` | `processed` | `rejected` | `cancelled` (leave it out for all). Newest first; `meta.count`."
-          },
-          "response": [
-            {
-              "name": "200 Pending requests",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests?status=pending",
-                "description": "`status` optional: `pending` | `processed` | `rejected` | `cancelled` (leave it out for all). Newest first; `meta.count`."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"requests\": [\n      {\n        \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n        \"uid\": \"testUserUid0000000000001\",\n        \"role\": \"user\",\n        \"name\": \"Test Player\",\n        \"email\": null,\n        \"phone\": \"+910000000001\",\n        \"reason\": \"I no longer play in Pune\",\n        \"status\": \"pending\",\n        \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n        \"processedAt\": null,\n        \"processedBy\": null,\n        \"adminNote\": null,\n        \"authDisabled\": null,\n        \"sessionsRevokedAt\": null,\n        \"cancelledAt\": null,\n        \"reactivatedAt\": null,\n        \"reactivatedBy\": null,\n        \"updatedAt\": \"2026-12-20T09:15:00.000Z\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"count\": 1\n  }\n}"
-            },
-            {
-              "name": "400 Unknown status",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests?status=pending",
-                "description": "`status` optional: `pending` | `processed` | `rejected` | `cancelled` (leave it out for all). Newest first; `meta.count`."
-              },
-              "status": "Bad Request",
-              "code": 400,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"status must be one of: pending, processed, rejected, cancelled\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            },
-            {
-              "name": "403 Not an admin",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests?status=pending",
-                "description": "`status` optional: `pending` | `processed` | `rejected` | `cancelled` (leave it out for all). Newest first; `meta.count`."
-              },
-              "status": "Forbidden",
-              "code": 403,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"FORBIDDEN\",\n    \"message\": \"You do not have permission to perform this action\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const first = pm.response.json().data?.requests?.[0];",
-                  "if (first) { pm.environment.set('deletionRequestId', first.id); pm.environment.set('deletionUid', first.uid); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin: one deletion request",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{adminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}",
-            "description": "Adds `accountStatus` from the profile (`active` | `deactivated`, null without a player profile)."
-          },
-          "response": [
-            {
-              "name": "200 OK",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}",
-                "description": "Adds `accountStatus` from the profile (`active` | `deactivated`, null without a player profile)."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"uid\": \"testUserUid0000000000001\",\n      \"role\": \"user\",\n      \"name\": \"Test Player\",\n      \"email\": null,\n      \"phone\": \"+910000000001\",\n      \"reason\": \"I no longer play in Pune\",\n      \"status\": \"pending\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": null,\n      \"processedBy\": null,\n      \"adminNote\": null,\n      \"authDisabled\": null,\n      \"sessionsRevokedAt\": null,\n      \"cancelledAt\": null,\n      \"reactivatedAt\": null,\n      \"reactivatedBy\": null,\n      \"updatedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"accountStatus\": \"active\"\n    }\n  }\n}"
-            },
-            {
-              "name": "404 Unknown id",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}",
-                "description": "Adds `accountStatus` from the profile (`active` | `deactivated`, null without a player profile)."
-              },
-              "status": "Not Found",
-              "code": 404,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Account deletion request not found\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const r = pm.response.json().data?.request; if (r) pm.environment.set('deletionUid', r.uid);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin: process (deactivate the account)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{adminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/process",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"note\": \"Verified with the user on call\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "Body optional (`note`). Disables the Firebase account and revokes its sessions first, then marks the request `processed` and the profile `deactivated` in one transaction, then removes push devices and suspends a coach profile (`cleanup`). Safe to repeat: an already processed request returns `alreadyProcessed: true`. 409 for a rejected / withdrawn request. `authDisabled: false` = the Firebase account no longer existed."
-          },
-          "response": [
-            {
-              "name": "200 Deactivated",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/process",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"Verified with the user on call\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Body optional (`note`). Disables the Firebase account and revokes its sessions first, then marks the request `processed` and the profile `deactivated` in one transaction, then removes push devices and suspends a coach profile (`cleanup`). Safe to repeat: an already processed request returns `alreadyProcessed: true`. 409 for a rejected / withdrawn request. `authDisabled: false` = the Firebase account no longer existed."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"uid\": \"testUserUid0000000000001\",\n      \"role\": \"user\",\n      \"name\": \"Test Player\",\n      \"email\": null,\n      \"phone\": \"+910000000001\",\n      \"reason\": \"I no longer play in Pune\",\n      \"status\": \"processed\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"processedBy\": \"testAdminUid000000000001\",\n      \"adminNote\": \"Verified with the user on call\",\n      \"authDisabled\": true,\n      \"sessionsRevokedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"cancelledAt\": null,\n      \"reactivatedAt\": null,\n      \"reactivatedBy\": null,\n      \"updatedAt\": \"2026-12-21T05:00:00.000Z\"\n    },\n    \"alreadyProcessed\": false,\n    \"cleanup\": {\n      \"devicesRemoved\": 2,\n      \"coachSuspended\": false\n    }\n  }\n}"
-            },
-            {
-              "name": "200 Already processed",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/process",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"Verified with the user on call\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Body optional (`note`). Disables the Firebase account and revokes its sessions first, then marks the request `processed` and the profile `deactivated` in one transaction, then removes push devices and suspends a coach profile (`cleanup`). Safe to repeat: an already processed request returns `alreadyProcessed: true`. 409 for a rejected / withdrawn request. `authDisabled: false` = the Firebase account no longer existed."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"uid\": \"testUserUid0000000000001\",\n      \"role\": \"user\",\n      \"name\": \"Test Player\",\n      \"email\": null,\n      \"phone\": \"+910000000001\",\n      \"reason\": \"I no longer play in Pune\",\n      \"status\": \"processed\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"processedBy\": \"testAdminUid000000000001\",\n      \"adminNote\": \"Verified with the user on call\",\n      \"authDisabled\": true,\n      \"sessionsRevokedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"cancelledAt\": null,\n      \"reactivatedAt\": null,\n      \"reactivatedBy\": null,\n      \"updatedAt\": \"2026-12-21T05:00:00.000Z\"\n    },\n    \"alreadyProcessed\": true\n  }\n}"
-            },
-            {
-              "name": "409 Withdrawn by the user",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/process",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"Verified with the user on call\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Body optional (`note`). Disables the Firebase account and revokes its sessions first, then marks the request `processed` and the profile `deactivated` in one transaction, then removes push devices and suspends a coach profile (`cleanup`). Safe to repeat: an already processed request returns `alreadyProcessed: true`. 409 for a rejected / withdrawn request. `authDisabled: false` = the Firebase account no longer existed."
-              },
-              "status": "Conflict",
-              "code": 409,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"CONFLICT\",\n    \"message\": \"This request is cancelled and cannot be processed.\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const r = pm.response.json().data?.request; if (r) pm.environment.set('deletionUid', r.uid);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Admin: reject (keep the account)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{adminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/reject",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"note\": \"You have an unsettled split payment. Please settle it first.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "`note` required (3-500 characters): the user sees it in GET /account/deletion-request. Only pending requests."
-          },
-          "response": [
-            {
-              "name": "200 Rejected",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/reject",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"You have an unsettled split payment. Please settle it first.\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "`note` required (3-500 characters): the user sees it in GET /account/deletion-request. Only pending requests."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"uid\": \"testUserUid0000000000001\",\n      \"role\": \"user\",\n      \"name\": \"Test Player\",\n      \"email\": null,\n      \"phone\": \"+910000000001\",\n      \"reason\": \"I no longer play in Pune\",\n      \"status\": \"rejected\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"processedBy\": \"testAdminUid000000000001\",\n      \"adminNote\": \"You have an unsettled split payment. Please settle it first.\",\n      \"authDisabled\": null,\n      \"sessionsRevokedAt\": null,\n      \"cancelledAt\": null,\n      \"reactivatedAt\": null,\n      \"reactivatedBy\": null,\n      \"updatedAt\": \"2026-12-20T09:15:00.000Z\"\n    }\n  }\n}"
-            },
-            {
-              "name": "400 No note",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/reject",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"You have an unsettled split payment. Please settle it first.\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "`note` required (3-500 characters): the user sees it in GET /account/deletion-request. Only pending requests."
-              },
-              "status": "Bad Request",
-              "code": 400,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Enter why the account is kept\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            },
-            {
-              "name": "409 Not pending",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/deletion-requests/{{deletionRequestId}}/reject",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"You have an unsettled split payment. Please settle it first.\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "`note` required (3-500 characters): the user sees it in GET /account/deletion-request. Only pending requests."
-              },
-              "status": "Conflict",
-              "code": 409,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"CONFLICT\",\n    \"message\": \"This request is processed and cannot be rejected.\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "Admin: reactivate an account",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{adminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "url": "{{baseUrl}}/admin/accounts/{{deletionUid}}/reactivate",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"note\": \"Processed by mistake\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "Undoes a deactivation: enables the Firebase account and marks the profile active; the latest processed request records `reactivatedAt` / `reactivatedBy`. Old sessions stay revoked (the user logs in again). A suspended coach profile stays suspended until POST /admin/coaches/:coachId/reinstate."
-          },
-          "response": [
-            {
-              "name": "200 Reactivated",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/{{deletionUid}}/reactivate",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"Processed by mistake\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Undoes a deactivation: enables the Firebase account and marks the profile active; the latest processed request records `reactivatedAt` / `reactivatedBy`. Old sessions stay revoked (the user logs in again). A suspended coach profile stays suspended until POST /admin/coaches/:coachId/reinstate."
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"uid\": \"testUserUid0000000000001\",\n    \"accountStatus\": \"active\",\n    \"request\": {\n      \"id\": \"Xq3dPzK1aB9cD2eF4gH6\",\n      \"uid\": \"testUserUid0000000000001\",\n      \"role\": \"user\",\n      \"name\": \"Test Player\",\n      \"email\": null,\n      \"phone\": \"+910000000001\",\n      \"reason\": \"I no longer play in Pune\",\n      \"status\": \"processed\",\n      \"requestedAt\": \"2026-12-20T09:15:00.000Z\",\n      \"processedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"processedBy\": \"testAdminUid000000000001\",\n      \"adminNote\": \"Verified with the user on call\\nReactivated: Processed by mistake\",\n      \"authDisabled\": true,\n      \"sessionsRevokedAt\": \"2026-12-21T05:00:00.000Z\",\n      \"cancelledAt\": null,\n      \"reactivatedAt\": \"2026-12-22T06:00:00.000Z\",\n      \"reactivatedBy\": \"testAdminUid000000000001\",\n      \"updatedAt\": \"2026-12-21T05:00:00.000Z\"\n    }\n  }\n}"
-            },
-            {
-              "name": "404 No Firebase account",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{adminToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "url": "{{baseUrl}}/admin/accounts/{{deletionUid}}/reactivate",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"Processed by mistake\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Undoes a deactivation: enables the Firebase account and marks the profile active; the latest processed request records `reactivatedAt` / `reactivatedBy`. Old sessions stay revoked (the user logs in again). A suspended coach profile stays suspended until POST /admin/coaches/:coachId/reinstate."
-              },
-              "status": "Not Found",
-              "code": 404,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"No Firebase account with this uid\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "Check: deactivated account is locked out (expect 401)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{idToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "url": "{{baseUrl}}/auth/me",
-            "description": "Run with the deactivated user's idToken after processing. Every protected route answers the same; a token whose session was revoked (but account not disabled) answers 401 \"Your session has ended. Please log in again.\""
-          },
-          "response": [
-            {
-              "name": "401 Account deactivated",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/auth/me",
-                "description": "Run with the deactivated user's idToken after processing. Every protected route answers the same; a token whose session was revoked (but account not disabled) answers 401 \"Your session has ended. Please log in again.\""
-              },
-              "status": "Unauthorized",
-              "code": 401,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"ACCOUNT_DEACTIVATED\",\n    \"message\": \"This account has been deactivated. Contact support for help.\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            },
-            {
-              "name": "401 Session revoked",
-              "originalRequest": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{idToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "GET",
-                "url": "{{baseUrl}}/auth/me",
-                "description": "Run with the deactivated user's idToken after processing. Every protected route answers the same; a token whose session was revoked (but account not disabled) answers 401 \"Your session has ended. Please log in again.\""
-              },
-              "status": "Unauthorized",
-              "code": 401,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"UNAUTHORIZED\",\n    \"message\": \"Your session has ended. Please log in again.\",\n    \"requestId\": \"7f0c2a9e-…\"\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('401 ACCOUNT_DEACTIVATED', () => {",
-                  "  pm.response.to.have.status(401);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('ACCOUNT_DEACTIVATED');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
       "name": "Turfs",
       "item": [
         {
@@ -1345,6 +187,18 @@
             },
             "method": "GET",
             "url": "{{baseUrl}}/turfs/popular"
+          }
+        },
+        {
+          "name": "Turf details (public)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/turfs/{{turfId}}/public",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "The turf details page: listing fields and location, no bookings."
           }
         },
         {
@@ -1421,6 +275,18 @@
             },
             "method": "GET",
             "url": "{{baseUrl}}/tournaments"
+          }
+        },
+        {
+          "name": "Tournament details (public)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tournaments/{{tournamentId}}",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Details page and shared links: the same fields as a list item."
           }
         },
         {
@@ -6631,7 +5497,7 @@
                   ]
                 },
                 "method": "PATCH",
-                "url": "{{baseUrl}}/admin/coaching/sports/tennis",
+                "url": "{{baseUrl}}/admin/coaching/sports/{{sportId}}",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -6675,7 +5541,7 @@
                   ]
                 },
                 "method": "PATCH",
-                "url": "{{baseUrl}}/admin/coaching/cities/nagpur",
+                "url": "{{baseUrl}}/admin/coaching/cities/{{cityId}}",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -6702,7 +5568,7 @@
                   ]
                 },
                 "method": "POST",
-                "url": "{{baseUrl}}/admin/coaching/cities/nagpur-city/merge",
+                "url": "{{baseUrl}}/admin/coaching/cities/{{mergeCityId}}/merge",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -6711,7 +5577,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"intoCityId\": \"nagpur\"\n}"
+                  "raw": "{\n  \"intoCityId\": \"{{cityId}}\"\n}"
                 }
               }
             },
@@ -8080,6 +6946,140 @@
                 "url": "{{baseUrl}}/admin/coaches/{{coachId}}/trial-ledger?from=2026-12-01&to=2026-12-31",
                 "description": "Same as the coach's trial ledger, for any coach."
               }
+            },
+            {
+              "name": "Admin: a coach's trial slots",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/admin/coaches/{{coachId}}/trial-slots",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "All trial slots of one coach, active and retired. -> { slots }"
+              }
+            },
+            {
+              "name": "Admin: add a trial slot for a coach",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/admin/coaches/{{coachId}}/trial-slots",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"days\": [\n    \"sat\",\n    \"sun\"\n  ],\n  \"start\": \"07:00\",\n  \"durationMinutes\": 60,\n  \"mode\": \"venue\",\n  \"venueKey\": \"other:dharampeth-cricket-ground\",\n  \"sportId\": \"cricket\",\n  \"capacity\": 6,\n  \"price\": 199,\n  \"ageGroups\": [\n    \"kids\",\n    \"teens\"\n  ],\n  \"skillLevels\": [\n    \"beginner\"\n  ],\n  \"validFrom\": null,\n  \"validUntil\": null,\n  \"note\": \"Group trial. Bring sports shoes and water.\"\n}"
+                },
+                "description": "Same body as the coach's own POST /coaches/me/trial-slots. 201 -> { slot }. Saves trialSlotId."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const slot = pm.response.json().data?.slot;",
+                      "if (slot) { pm.environment.set('trialSlotId', slot.id); console.log('trialSlotId saved:', slot.id); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admin: change a coach's trial slot",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/admin/coaches/{{coachId}}/trial-slots/{{trialSlotId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"capacity\": 8,\n  \"price\": 249\n}"
+                },
+                "description": "Any slot field, or active. -> { slot }"
+              }
+            },
+            {
+              "name": "Admin: retire a coach's trial slot",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/admin/coaches/{{coachId}}/trial-slots/{{trialSlotId}}",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Retires the slot: no new bookings; dates already booked still happen. -> { slot }"
+              }
+            },
+            {
+              "name": "Admin: cancel one date of a coach's trial slot",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/admin/coaches/{{coachId}}/trial-slots/{{trialSlotId}}/cancel-date",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{trialDate}}\",\n  \"reason\": \"Ground under maintenance\"\n}"
+                },
+                "description": "Cancels that date only; booked customers are cancelled, refunded and notified."
+              }
             }
           ]
         },
@@ -8472,6 +7472,34 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "Admin: edit a coach's plan",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/admin/coaches/{{coachId}}/plans/{{planId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"prices\": [\n    {\n      \"months\": 1,\n      \"price\": 2400\n    },\n    {\n      \"months\": 3,\n      \"price\": 6500\n    }\n  ],\n  \"capacity\": 12\n}"
+                },
+                "description": "Same body as the coach's own PATCH /coaches/me/plans/:planId. -> { plan }"
+              }
             },
             {
               "name": "Admin: coach finance",
@@ -10938,6 +9966,15 @@
               }
             }
           ]
+        },
+        {
+          "name": "My turf bookings (player)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/bookings/me",
+            "header": [],
+            "description": "The caller's turf bookings. -> { upcoming, past, total }"
+          }
         }
       ]
     },
