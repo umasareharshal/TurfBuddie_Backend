@@ -494,7 +494,8 @@ describe('bookings and revenue', () => {
         collected: 4700,
         due: 800,
         platformCommission: 175, // 100 + 75
-        ownerEarnings: 5325,
+        netOnline: 3325, // 3500 - 175
+        ownerEarnings: 5325, // 3325 + 2000 offline
       },
     });
     const online = bookings.find((b) => b.id === 'order_online_1');
@@ -558,6 +559,56 @@ describe('bookings and revenue', () => {
       .set(ADMIN);
     expect(paged.body.data.bookings).toHaveLength(2);
     expect(paged.body.data.page).toEqual({ offset: 1, limit: 2, total: 6 });
+  });
+});
+
+describe('commission applies to online app payments only', () => {
+  it('takes 5% of the online ₹16,225 and none of the offline ₹1,000', async () => {
+    state.db.slots.set(TURF, [
+      // Online app order: ₹16,225 with 5% commission (₹811.25).
+      { ...paidOnlineOrder()[0], price: 16225, commission: 811.25, payout: 15413.75 },
+      // An old offline entry that wrongly stored a commission: it must count as 0.
+      {
+        turfId: TURF,
+        timeSlot: '6 AM - 7 AM',
+        daySlot,
+        monthSlot,
+        status: 'booked_offline',
+        source: 'offline',
+        offlineBookingId: 'off_legacy',
+        transactionId: 'offline_off_legacy',
+        price: 1000,
+        commission: 50,
+        paymentStatus: 'paid',
+        paymentMethod: 'cash',
+        customerName: 'Walk-in',
+        bookingDate: tomorrowIso,
+      },
+    ]);
+    const { summary, bookings } = (await ledger()).body.data;
+    const revenue = {
+      total: 17225,
+      online: 16225,
+      offline: 1000,
+      collected: 17225,
+      due: 0,
+      platformCommission: 811.25, // 5% of 16,225 only
+      netOnline: 15413.75, // 16,225 - 811.25
+      ownerEarnings: 16413.75, // 15,413.75 + 1,000
+    };
+    expect(summary.revenue).toEqual(revenue);
+    expect(summary.byTurf).toHaveLength(1);
+    expect(summary.byTurf[0].revenue).toEqual(revenue);
+    expect(bookings.find((b) => b.id === 'off_legacy').payment).toMatchObject({
+      amount: 1000,
+      platformCommission: 0,
+      ownerEarning: 1000,
+    });
+    // Summing the bookings (the app's fallback) gives the same figures.
+    const live = bookings.filter((b) => b.payment.status !== 'cancelled');
+    const total = (pick) => live.reduce((s, b) => s + pick(b), 0);
+    expect(total((b) => b.payment.platformCommission)).toBe(811.25);
+    expect(total((b) => b.payment.ownerEarning)).toBe(16413.75);
   });
 });
 
