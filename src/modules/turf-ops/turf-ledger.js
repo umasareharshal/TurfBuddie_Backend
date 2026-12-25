@@ -78,7 +78,11 @@ export function toLedger(entries, turfs, now = new Date()) {
     const perBooking = Boolean(raw.turfBookingId);
     const billed = perBooking ? [first] : group;
     const amount = round2(billed.reduce((s, b) => s + num(b.price), 0));
-    const commission = round2(billed.reduce((s, b) => s + num(b.commission), 0));
+    // Commission is taken only on payments made online through the app: an offline (venue)
+    // booking never carries one, whatever an old stored entry says.
+    const commission = isOffline(first)
+      ? 0
+      : round2(billed.reduce((s, b) => s + num(b.commission), 0));
     const timeSlots = [...new Set(group.map((b) => normalizeHourLabel(b.timeSlot) ?? b.timeSlot))];
     timeSlots.sort(
       (a, b) =>
@@ -144,21 +148,22 @@ export function sortLedger(rows) {
 
 function totals(rows) {
   const live = rows.filter((r) => r.payment.status !== LEDGER_PAYMENT.CANCELLED);
+  const onlineRows = live.filter((r) => r.source === BOOKING_SOURCE.ONLINE);
+  const offlineRows = live.filter((r) => r.source === BOOKING_SOURCE.OFFLINE);
   const sum = (list, pick) => round2(list.reduce((s, r) => s + pick(r), 0));
+  const online = sum(onlineRows, (r) => r.payment.amount);
+  const offline = sum(offlineRows, (r) => r.payment.amount);
+  // Commission is computed on the online (app) payments only; offline revenue is kept apart.
+  const platformCommission = sum(onlineRows, (r) => r.payment.platformCommission);
+  const netOnline = round2(online - platformCommission);
   return {
     bookings: live.length,
     slotsBooked: live.reduce((s, r) => s + r.slotCount, 0),
     cancelled: rows.length - live.length,
     revenue: {
-      total: sum(live, (r) => r.payment.amount),
-      online: sum(
-        live.filter((r) => r.source === BOOKING_SOURCE.ONLINE),
-        (r) => r.payment.amount,
-      ),
-      offline: sum(
-        live.filter((r) => r.source === BOOKING_SOURCE.OFFLINE),
-        (r) => r.payment.amount,
-      ),
+      total: round2(online + offline),
+      online,
+      offline,
       collected: sum(
         live.filter((r) => r.payment.status === LEDGER_PAYMENT.PAID),
         (r) => r.payment.amount,
@@ -167,8 +172,11 @@ function totals(rows) {
         live.filter((r) => r.payment.status === LEDGER_PAYMENT.DUE),
         (r) => r.payment.amount,
       ),
-      platformCommission: sum(live, (r) => r.payment.platformCommission),
-      ownerEarnings: sum(live, (r) => r.payment.ownerEarning),
+      platformCommission,
+      // Online payout owed to the owner: online minus the commission on it.
+      netOnline,
+      // Everything the owner earns: online payout plus offline revenue (no commission on it).
+      ownerEarnings: round2(netOnline + offline),
     },
   };
 }
